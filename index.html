@@ -9742,6 +9742,7 @@
         console.warn('Gagal menyimpan sesi peperiksaan ke localStorage:', e);
       }
       populateExamSelectors();
+      if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
     }
 
     function loadStudentsFromStorage() {
