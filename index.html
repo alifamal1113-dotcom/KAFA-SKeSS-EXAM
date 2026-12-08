@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-  <link rel="icon" type="image/png" href="logo.png" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
@@ -277,6 +276,49 @@
         page-break-after: auto !important;
         break-after: auto !important;
         padding: var(--bulk-slip-pad, 2.2mm 2.5mm) !important;
+      }
+
+      /* Mod Cetakan Sijil Kecemerlangan & Subjek Terbaik Mengikut Kelas */
+      html.printing-cert-html,
+      html.printing-cert-html body,
+      body.printing-certificates {
+        width: auto !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      body.printing-certificates #app-main,
+      body.printing-certificates #slip-section,
+      body.printing-certificates #teacher-modal,
+      body.printing-certificates #print-class-report,
+      body.printing-certificates #print-bulk-slips {
+        display: none !important;
+      }
+      body.printing-certificates #print-certificates-view,
+      body.printing-certificates #certificates-pages-root {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #FFFFFF !important;
+      }
+      body.printing-certificates .cert-page {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: 265mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      body.printing-certificates .cert-page:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
 
     }
@@ -1087,18 +1129,18 @@
 
           <!-- Sub-tab 2: Tambah Murid (Seorang & Pukal) -->
           <div id="gpanel-manual" class="hidden space-y-3 text-xs">
-            <!-- Pilihan Mod: Tambah Seorang / Tambah Pukal -->
+            <!-- Pilihan Mod: Tambah Pukal (Terus Isi) / Tambah Seorang -->
             <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200">
-              <button type="button" id="mode-btn-single" onclick="switchManualMode('single')" class="py-2 px-2 rounded-lg text-xs font-extrabold bg-royal-900 text-white shadow-sm transition">
-                Tambah Seorang
+              <button type="button" id="mode-btn-bulk" onclick="switchManualMode('bulk')" class="py-2 px-2 rounded-lg text-xs font-extrabold bg-royal-900 text-white shadow-sm transition">
+                Tambah Pukal (Terus Isi)
               </button>
-              <button type="button" id="mode-btn-bulk" onclick="switchManualMode('bulk')" class="py-2 px-2 rounded-lg text-xs font-bold text-slate-700 hover:bg-white transition">
-                Tambah Pukal (Banyak Murid)
+              <button type="button" id="mode-btn-single" onclick="switchManualMode('single')" class="py-2 px-2 rounded-lg text-xs font-bold text-slate-700 hover:bg-white transition">
+                Tambah / Edit Seorang
               </button>
             </div>
 
             <!-- Mod A: Tambah Seorang -->
-            <form id="form-single-student" onsubmit="handleManualAddStudent(event)" class="space-y-3">
+            <form id="form-single-student" novalidate onsubmit="handleManualAddStudent(event)" class="hidden space-y-3">
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label class="block font-bold text-slate-700 mb-1">Nama Penuh Murid *</label>
@@ -1157,7 +1199,7 @@
             </form>
 
             <!-- Mod B: Tambah Pukal (Banyak Murid Sekaligus) -->
-            <div id="panel-bulk-student" class="hidden space-y-3">
+            <div id="panel-bulk-student" class="space-y-3">
               <div class="bg-royal-50 border border-royal-200 rounded-xl p-3 space-y-2.5">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
@@ -1311,6 +1353,9 @@
                   </button>
                   <button type="button" onclick="openClassReportPrint('all')" class="px-2.5 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-600 text-royal-950 font-extrabold text-[11px] shadow-sm transition">
                     Print Data Keseluruhan
+                  </button>
+                  <button type="button" onclick="openCertificatesView()" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[11px] shadow-sm transition">
+                    Sijil Kecemerlangan &amp; Subjek Terbaik
                   </button>
                 </div>
               </div>
@@ -1513,11 +1558,14 @@
               </button>
             </form>
 
-            <!-- Integrasi Simpanan Google Sheet (Apps Script Web App) -->
+            <!-- Integrasi Simpanan & Penyegerakan Pelayan Awan (Google Sheet + Apps Script) -->
             <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
-              <div>
-                <p class="font-extrabold text-emerald-950 text-sm">Simpan &amp; Segerak ke Google Sheet (Apps Script)</p>
-                <p class="text-[11px] text-slate-600">Tampal URL Web App daripada Google Apps Script anda untuk menghantar semua rekod peperiksaan ke Google Sheet.</p>
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p class="font-extrabold text-emerald-950 text-sm">Simpan &amp; Segerak Pelayan Awan (Kongsi Antara Semua Server)</p>
+                  <p class="text-[11px] text-slate-600">Tampal URL Web App daripada Google Apps Script (`Code.gs`). Setiap perubahan akan disimpan automatik ke Google Sheet dan dimuat turun secara automatik apabila dibuka di server atau peranti lain.</p>
+                </div>
+                <span id="cloud-sync-status" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-emerald-800">Mod Tempatan</span>
               </div>
               <div class="flex flex-col sm:flex-row gap-2">
                 <input type="url" id="gsheet-webapp-url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold bg-white focus:outline-none focus:border-emerald-700" />
@@ -1525,9 +1573,20 @@
                   Simpan URL
                 </button>
               </div>
-              <button type="button" onclick="syncAllExamsToGoogleSheet()" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs shadow transition">
-                Hantar &amp; Simpan Semua Rekod Exam ke Google Sheet
-              </button>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" onclick="syncAllExamsToGoogleSheet(false)" class="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs shadow transition">
+                  Simpan ke Awan Sekarang
+                </button>
+                <button type="button" onclick="loadCloudStateFromServer(false)" class="py-2.5 px-3 rounded-xl bg-royal-900 hover:bg-royal-800 text-white font-extrabold text-xs shadow transition">
+                  Muat Data dari Awan
+                </button>
+                <button type="button" onclick="copyCloudShareLink()" class="py-2.5 px-3 rounded-xl bg-white border border-emerald-400 hover:bg-emerald-100 text-emerald-900 font-extrabold text-xs shadow-sm transition">
+                  Salin Pautan Server Lain
+                </button>
+                <button type="button" onclick="downloadConfiguredIndexHtml()" class="py-2.5 px-3 rounded-xl bg-gold-500 hover:bg-gold-600 text-royal-950 font-extrabold text-xs shadow-sm transition">
+                  Muat Turun index.html (URL Tertanam)
+                </button>
+              </div>
             </div>
 
             <!-- Tetapan Jenis Pengiraan Markah (Tahun 4 & 5 vs Tahun 1-3) & Pengurusan Subjek -->
@@ -1669,6 +1728,54 @@
     </div>
   </div>
 
+  <!-- PAPARAN JANA & CETAK SIJIL KECEMERLANGAN & SUBJEK TERBAIK MENGIKUT KELAS -->
+  <div id="print-certificates-view" class="hidden fixed inset-0 z-[65] bg-slate-100 overflow-y-auto overflow-x-hidden p-2.5 sm:p-6" style="height: 100dvh; -webkit-overflow-scrolling: touch; touch-action: pan-y;">
+    <div class="no-print max-w-5xl mx-auto mb-4 bg-white rounded-2xl p-3 sm:p-4 shadow-md border border-slate-200 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-royal-900">Jana Sijil Kecemerlangan &amp; Subjek Terbaik Mengikut Kelas</h3>
+          <p class="text-xs text-slate-500">Setiap sijil dijana 1 halaman A4 penuh dan sedia untuk dicetak atau disimpan sebagai PDF.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="triggerCertificatesPrint()" class="px-4 py-2 rounded-xl bg-royal-900 hover:bg-royal-800 text-white font-extrabold text-xs shadow transition">
+            Print / Simpan PDF
+          </button>
+          <button type="button" onclick="closeCertificatesView()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition">
+            Tutup
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-xs">
+        <div>
+          <label for="cert-type-select" class="block text-[11px] font-extrabold text-royal-900 mb-1">Jenis Sijil</label>
+          <select id="cert-type-select" onchange="renderCertificatesView()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-bold text-xs">
+            <option value="both">Semua (Kecemerlangan Top 3 + Subjek Terbaik)</option>
+            <option value="top3">Sijil Kecemerlangan Murid (Top 3 Kelas)</option>
+            <option value="top5">Sijil Kecemerlangan Murid (Top 5 Kelas)</option>
+            <option value="all-excellent">Sijil Kecemerlangan (Semua Markah ≥ 80%)</option>
+            <option value="best-subject">Sijil Subjek Terbaik Mengikut Kelas</option>
+          </select>
+        </div>
+        <div>
+          <label for="cert-class-select" class="block text-[11px] font-extrabold text-royal-900 mb-1">Pilih Kelas</label>
+          <select id="cert-class-select" onchange="renderCertificatesView()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-bold text-xs">
+            <option value="">Semua Kelas</option>
+          </select>
+        </div>
+        <div class="flex items-end">
+          <div class="w-full px-3 py-2 rounded-xl bg-gold-50 border border-gold-300 text-royal-900 font-extrabold text-xs text-center">
+            Jumlah Sijil: <span id="cert-total-count">0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="certificates-pages-root" class="max-w-4xl mx-auto space-y-6 print:max-w-none print:space-y-0">
+      <!-- Sijil dijana oleh JS -->
+    </div>
+  </div>
+
   <!-- MODAL PENGESAHAN KESELAMATAN PEMADAMAN -->
   <div id="secure-delete-modal" class="no-print hidden fixed inset-0 z-[90] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-rose-200 overflow-hidden animate-[fadeIn_0.15s_ease-out]">
@@ -1788,6 +1895,8 @@
     const STORAGE_KEY_LOGO = 'kafa_skss_2026_custom_logo_v2';
     const STORAGE_KEY_PAHANG_LOGO = 'kafa_skss_2026_pahang_logo_v1';
     const STORAGE_KEY_GSHEET_URL = 'kafa_skss_2026_gsheet_webapp_url_v1';
+    // Tampal URL Web App Google Apps Script di sini jika ingin ditanam kekal untuk semua server:
+    const DEFAULT_CLOUD_SYNC_URL = '';
     const OFFICIAL_PAHANG_CREST_SRC = "data:image/jpeg;base64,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/YldFdoxkTbXNS2XV/LoC9pZtUyRzjYjbxbugrbS3VCWmxW4WjB7Q7Jcru15q618bCWw0sbpOFjp5Pw8h06qxYdLc7ytnveoGpN0gMnN1sx93u0EZ8g/m47KXaYaY45pdhFPj1hp2NLRxT1PDs+okPMucfHmSpuAANggp92gVHSgzWLUDM7bVAd2b7QMwB8y1+4K+Oe/ar6YP7XKqeLMcbZyfc6GPgrIG/tSRDk4erVdq65IY3g8bdwQQQfEIKM0dyizXnWrPHWCvhqbdcRS3SB0btwS5nA4beBBHMKUaf6YR4hneaXqaCiljvV09/pXCJpkhaWAOaXbb7cQJ+qilx0fybE9aKjOdI4sfoPtGlNPX01wMnZufxcQe1rOh81u/sX2gq4FtXmOKWtpG3FRW+R7v+tyCW4rgFrxapv1SyV1dNea99fUPqGNJBcAOAebQB0XZj2DYXh0wns1ppKGRrXtEvIENe/jc0E9BxHfZQ1mluotd3b9rPe3xnqy308VP+R2JXaz2f8AEqof/EN7yi/Hr/LrpJt+TNggl131BwCwF77vlFlo3N3JD6hnF+niodVe0DiNQ/sMTtd9ymoPJrbZQvcwnyLyAB81JbPo9ppY3skt+G2xsrOkssfav/N26mMFFS0zOCmgjhb+zG0NH5BBUjL9rvlQ/mrEbRiNK87dvdZ+3qGj/wAtvIH5ldlJoVS3S4R3PUjKLtl9S08Qpqp/ZUjf/wALeR+qt0NA6LOyD5KC20Vso46O30sFLTxjhZFDGGNaPkF9YGxTbmsoCIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgJsERAREQEREGNgmwWUQNk2REDZERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQf/Z";
     const STORAGE_KEY_SCHOOL = 'kafa_skss_2026_school_info_v1';
     const STORAGE_KEY_PIN = 'kafa_skss_2026_teacher_pin_v1';
@@ -9272,6 +9381,7 @@
       loadClassTeachersFromStorage();
       loadStudentsFromStorage();
       applySchoolInfoToUI();
+      if (typeof loadCloudStateFromServer === 'function') loadCloudStateFromServer(true);
       renderSchoolLogos();
       populateClassDropdowns();
       renderManualSubjectInputs();
@@ -9850,32 +9960,280 @@
       });
     }
 
+    function getConfiguredCloudUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const paramUrl = (params.get('cloud') || '').trim();
+        if (paramUrl && paramUrl.startsWith('https://script.google.com/')) {
+          localStorage.setItem(STORAGE_KEY_GSHEET_URL, paramUrl);
+          return paramUrl;
+        }
+      } catch (e) {}
+      try {
+        const saved = (localStorage.getItem(STORAGE_KEY_GSHEET_URL) || '').trim();
+        if (saved && saved.startsWith('https://script.google.com/')) return saved;
+      } catch (e) {}
+      return (typeof DEFAULT_CLOUD_SYNC_URL === 'string' ? DEFAULT_CLOUD_SYNC_URL.trim() : '');
+    }
+
+    function updateCloudStatusBadge(label, tone = 'neutral') {
+      const el = document.getElementById('cloud-sync-status');
+      if (!el) return;
+      el.textContent = label;
+      const clsMap = {
+        ok: 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900',
+        syncing: 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900',
+        error: 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 border border-rose-300 text-rose-900',
+        neutral: 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-emerald-800'
+      };
+      el.className = clsMap[tone] || clsMap.neutral;
+    }
+
     function loadGSheetUrlFromStorage() {
       try {
-        const u = localStorage.getItem(STORAGE_KEY_GSHEET_URL) || '';
+        const u = getConfiguredCloudUrl();
         const inp = document.getElementById('gsheet-webapp-url');
         if (inp) inp.value = u;
+        if (u) updateCloudStatusBadge('URL Awan Sedia', 'ok');
       } catch (e) {}
     }
 
-    function saveGSheetUrl() {
+    async function saveGSheetUrl() {
       const inp = document.getElementById('gsheet-webapp-url');
       const url = (inp ? inp.value : '').trim();
       try {
         localStorage.setItem(STORAGE_KEY_GSHEET_URL, url);
       } catch (e) {}
-      showToast(url ? 'URL Google Apps Script berjaya disimpan.' : 'URL Google Apps Script dikosongkan.', 'success');
+      if (url && url.startsWith('https://script.google.com/')) {
+        updateCloudStatusBadge('Menyambung...', 'syncing');
+        showToast('URL disimpan! Menyemak data sedia ada di awan...', 'info');
+        const loaded = await loadCloudStateFromServer(true);
+        if (!loaded) {
+          await syncAllExamsToGoogleSheet(false);
+        } else {
+          showToast('Berjaya disambungkan & data terkini dimuat turun dari awan!', 'success');
+        }
+      } else {
+        updateCloudStatusBadge('Mod Tempatan', 'neutral');
+        showToast(url ? 'URL mestilah bermula dengan https://script.google.com/' : 'URL Google Apps Script dikosongkan.', 'warning');
+      }
     }
 
-    async function syncAllExamsToGoogleSheet() {
-      const inp = document.getElementById('gsheet-webapp-url');
-      const url = (inp ? inp.value : '').trim();
+    async function downloadConfiguredIndexHtml() {
+      const url = getConfiguredCloudUrl();
       if (!url || !url.startsWith('https://script.google.com/')) {
-        showToast('Sila masukkan URL Web App Google Apps Script yang sah terlebih dahulu.', 'warning');
-        if (inp) inp.focus();
+        showToast('Sila masukkan dan simpan URL Google Apps Script terlebih dahulu.', 'warning');
         return;
       }
-      saveGSheetUrl();
+      const safeUrl = url.replace(/'/g, "\'");
+      let htmlSource = '';
+      try {
+        const baseHref = window.location.href.split('?')[0].split('#')[0];
+        if (baseHref.startsWith('http://') || baseHref.startsWith('https://')) {
+          const resp = await fetch(baseHref, { cache: 'no-store' });
+          if (resp.ok) htmlSource = await resp.text();
+        }
+      } catch (e) {}
+
+      if (!htmlSource || !htmlSource.includes('DEFAULT_CLOUD_SYNC_URL')) {
+        htmlSource = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      }
+
+      const updatedHtml = htmlSource.replace(
+        /const DEFAULT_CLOUD_SYNC_URL = ['"][^'"]*['"];/,
+        `const DEFAULT_CLOUD_SYNC_URL = '${safeUrl}';`
+      );
+      const blob = new Blob([updatedHtml], { type: 'text/html;charset=utf-8' });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        if (a.parentNode) a.parentNode.removeChild(a);
+        URL.revokeObjectURL(blobUrl);
+      }, 3000);
+      showToast('Fail index.html dengan URL tertanam kekal berjaya dimuat turun! Muat naik ke mana-mana server untuk guna tanpa masukkan URL lagi.', 'success');
+    }
+
+    function copyCloudShareLink() {
+      const url = getConfiguredCloudUrl();
+      if (!url) {
+        showToast('Sila simpan URL Web App Google Apps Script terlebih dahulu.', 'warning');
+        return;
+      }
+      const baseHref = window.location.href.split('?')[0].split('#')[0];
+      const shareUrl = `${baseHref}?cloud=${encodeURIComponent(url)}`;
+      if (typeof copyTextSilently === 'function' ? copyTextSilently(shareUrl) : false) {
+        showToast('Pautan kongsi berjaya disalin! Buka pautan ini di server/peranti lain untuk paparan data yang sama.', 'success');
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast('Pautan kongsi berjaya disalin!', 'success'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    }
+
+    function buildPortalStatePayload() {
+      const current = getActiveExamSession();
+      if (current) current.students = studentsData;
+      return {
+        examSessions,
+        activeExamId,
+        schoolInfo,
+        subjectsConfig,
+        calcSettings,
+        classTeachers
+      };
+    }
+
+    function applyDownloadedCloudState(state, updatedAt) {
+      if (!state || typeof state !== 'object') return false;
+      window.__isApplyingCloudState = true;
+      try {
+        if (state.schoolInfo && typeof state.schoolInfo === 'object') {
+          schoolInfo = { ...DEFAULT_SCHOOL_INFO, ...state.schoolInfo };
+          localStorage.setItem(STORAGE_KEY_SCHOOL, JSON.stringify(schoolInfo));
+        if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
+        }
+        if (Array.isArray(state.subjectsConfig) && state.subjectsConfig.length > 0) {
+          subjectsConfig = state.subjectsConfig;
+          localStorage.setItem(STORAGE_KEY_SUBJECTS, JSON.stringify(subjectsConfig));
+        }
+        if (state.calcSettings && typeof state.calcSettings === 'object') {
+          calcSettings = { ...DEFAULT_CALC_SETTINGS, ...state.calcSettings };
+          localStorage.setItem(STORAGE_KEY_CALC, JSON.stringify(calcSettings));
+        if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
+        }
+        if (state.classTeachers && typeof state.classTeachers === 'object') {
+          classTeachers = { ...DEFAULT_CLASS_TEACHERS, ...state.classTeachers };
+          localStorage.setItem(STORAGE_KEY_CLASS_TEACHERS, JSON.stringify(classTeachers));
+        if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
+        }
+        if (Array.isArray(state.examSessions) && state.examSessions.length > 0) {
+          examSessions = state.examSessions;
+          activeExamId = state.activeExamId && examSessions.some(e => e.id === state.activeExamId)
+            ? state.activeExamId
+            : examSessions[0].id;
+          const active = getActiveExamSession();
+          studentsData = active && Array.isArray(active.students) ? active.students : [];
+          sortStudentsData();
+          localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(studentsData));
+          localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(examSessions));
+          localStorage.setItem(STORAGE_KEY_ACTIVE_EXAM, activeExamId);
+        }
+
+        syncKafaSubjectsList();
+        applySchoolInfoToUI();
+        populateExamSelectors();
+        populateClassDropdowns();
+        renderSubjectsEditor();
+        renderManualSubjectInputs();
+        updateRecordCountBadge();
+        if (typeof renderManageStudentList === 'function') renderManageStudentList();
+        if (typeof renderTeacherDashboard === 'function') renderTeacherDashboard();
+        updateCloudStatusBadge(updatedAt ? `Disegerak (${updatedAt})` : 'Disegerak Awan', 'ok');
+        return true;
+      } finally {
+        window.__isApplyingCloudState = false;
+      }
+    }
+
+    function loadCloudStateViaJsonp(url) {
+      return new Promise((resolve, reject) => {
+        const cbName = '__kafaCloudCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const sep = url.includes('?') ? '&' : '?';
+        const script = document.createElement('script');
+        let done = false;
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+          reject(new Error('JSONP timeout'));
+        }, 12000);
+
+        window[cbName] = (data) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+          resolve(data);
+        };
+        script.onerror = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+          reject(new Error('JSONP load error'));
+        };
+        script.src = `${url}${sep}action=load_state&callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function loadCloudStateFromServer(silent = true) {
+      const url = getConfiguredCloudUrl();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        if (!silent) showToast('Sila masukkan dan simpan URL Google Apps Script terlebih dahulu.', 'warning');
+        return false;
+      }
+      updateCloudStatusBadge('Memuat dari Awan...', 'syncing');
+      try {
+        let data = null;
+        try {
+          const sep = url.includes('?') ? '&' : '?';
+          const resp = await fetch(`${url}${sep}action=load_state&t=${Date.now()}`, { method: 'GET', cache: 'no-store' });
+          if (resp.ok) {
+            data = await resp.json();
+          }
+        } catch (fetchErr) {
+          data = await loadCloudStateViaJsonp(url);
+        }
+
+        if (data && data.status === 'ok' && data.state) {
+          applyDownloadedCloudState(data.state, data.updatedAt || '');
+          if (!silent) showToast('Data terkini berjaya dimuat turun daripada pelayan awan!', 'success');
+          return true;
+        }
+        updateCloudStatusBadge('Awan Kosong', 'neutral');
+        if (!silent) showToast(data?.message || 'Belum ada data disimpan di awan. Sila klik Simpan ke Awan Sekarang.', 'info');
+        return false;
+      } catch (err) {
+        updateCloudStatusBadge('Gagal Segerak', 'error');
+        if (!silent) showToast('Tidak dapat memuat turun data daripada awan. Pastikan Code.gs terkini telah di-deploy (Anyone).', 'error');
+        return false;
+      }
+    }
+
+    let cloudAutoSyncTimer = null;
+    function scheduleCloudAutoSync() {
+      if (window.__isApplyingCloudState) return;
+      const url = getConfiguredCloudUrl();
+      if (!url || !url.startsWith('https://script.google.com/')) return;
+      clearTimeout(cloudAutoSyncTimer);
+      updateCloudStatusBadge('Menyimpan ke Awan...', 'syncing');
+      cloudAutoSyncTimer = setTimeout(() => {
+        syncAllExamsToGoogleSheet(true);
+      }, 900);
+    }
+
+    async function syncAllExamsToGoogleSheet(silent = false) {
+      const inp = document.getElementById('gsheet-webapp-url');
+      const url = ((inp && inp.value ? inp.value : '') || getConfiguredCloudUrl()).trim();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        if (!silent) {
+          showToast('Sila masukkan URL Web App Google Apps Script yang sah terlebih dahulu.', 'warning');
+          if (inp) inp.focus();
+        }
+        return false;
+      }
+      try { localStorage.setItem(STORAGE_KEY_GSHEET_URL, url); } catch (e) {}
       const current = getActiveExamSession();
       if (current) current.students = studentsData;
 
@@ -9893,6 +10251,7 @@
               mykid: s.mykid,
               kelas: s.kelas,
               guruKelas: s.guruKelas || getClassTeacher(s.kelas),
+              noTel: s.noTel || '',
               marks: s.marks || [],
               totalMarks: p.totalMarks,
               maxMarks: p.maxMarks,
@@ -9905,7 +10264,8 @@
       });
 
       try {
-        showToast('Sedang menghantar rekod ke Google Sheet...', 'info');
+        updateCloudStatusBadge('Menghantar ke Awan...', 'syncing');
+        if (!silent) showToast('Sedang menyimpan & menyegerak semua rekod ke Google Sheet...', 'info');
         await fetch(url, {
           method: 'POST',
           mode: 'no-cors',
@@ -9914,13 +10274,19 @@
             action: 'sync_all_exams',
             schoolInfo,
             subjects: subjectsConfig.map(s => s.name),
-            examSessions: examsPayload
+            examSessions: examsPayload,
+            portalState: buildPortalStatePayload()
           })
         });
-        showToast(`Data ${examsPayload.length} rekod peperiksaan berjaya dihantar ke Google Sheet!`, 'success');
+        const timeNow = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+        updateCloudStatusBadge(`Disegerak (${timeNow})`, 'ok');
+        if (!silent) showToast(`Semua ${examsPayload.length} rekod peperiksaan & tetapan berjaya disimpan ke awan!`, 'success');
+        return true;
       } catch (err) {
         console.error(err);
-        showToast('Gagal menyambung ke Google Apps Script. Semak sambungan internet dan URL anda.', 'error');
+        updateCloudStatusBadge('Gagal Segerak', 'error');
+        if (!silent) showToast('Gagal menyambung ke Google Apps Script. Semak sambungan internet dan URL anda.', 'error');
+        return false;
       }
     }
 
@@ -10150,7 +10516,7 @@
         return `
           <div>
             <label class="block font-bold text-slate-600 mb-0.5 truncate" title="${subj.name}">${visIdx}. ${subj.name} <span class="text-royal-900">(/${maxM})</span></label>
-            <input type="text" id="m-s${idx}" required oninput="updateManualLivePreview()" value="${prevValues[idx] || ''}" placeholder="0-${maxM}" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg font-bold text-center uppercase bg-white" />
+            <input type="text" id="m-s${idx}" oninput="updateManualLivePreview()" value="${prevValues[idx] || ''}" placeholder="0-${maxM}" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg font-bold text-center uppercase bg-white" />
           </div>
         `;
       }).join('');
@@ -10196,6 +10562,7 @@
       classTeachers[newCls] = newGuru;
       try {
         localStorage.setItem(STORAGE_KEY_CLASS_TEACHERS, JSON.stringify(classTeachers));
+        if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
       } catch (err) {}
 
       if (clsInp) clsInp.value = '';
@@ -10298,6 +10665,7 @@
       populateExamSelectors();
       updateRecordCountBadge();
       populateClassDropdowns();
+      if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
       if (typeof renderTeacherDashboard === 'function') renderTeacherDashboard();
     }
 
@@ -12141,6 +12509,7 @@
       if (scrollBody) scrollBody.scrollTop = 0;
       if (tabName === 'dashboard') renderTeacherDashboard();
       if (tabName === 'manage') { renderManageStudentList(); if (typeof applySlipPrintSettings === 'function') applySlipPrintSettings(); }
+      if (tabName === 'manual' && !window.__editingSingleStudent) switchManualMode('bulk');
       if (tabName === 'school') {
         populateSchoolInfoForm();
         renderClassTeachersEditor();
@@ -12572,8 +12941,10 @@
     function editStudentRecord(mykid) {
       const stu = studentsData.find(s => s.mykid === mykid);
       if (!stu) return;
+      window.__editingSingleStudent = true;
       switchTeacherTab('manual');
       switchManualMode('single');
+      window.__editingSingleStudent = false;
       document.getElementById('m-nama').value = stu.nama || '';
       document.getElementById('m-mykid').value = stu.mykid || '';
       document.getElementById('m-kelas').value = stu.kelas || '1 SYAFIE';
@@ -13243,6 +13614,228 @@
       document.body.classList.remove('printing-class-report');
       const el = document.getElementById('print-class-report');
       if (el) el.classList.add('hidden');
+    }
+
+    function openCertificatesView() {
+      const clsSelect = document.getElementById('cert-class-select');
+      if (clsSelect) {
+        const currentFilter = (document.getElementById('manage-filter-class')?.value || '').toUpperCase();
+        const classes = Array.from(new Set(studentsData.map(s => (s.kelas || '').toUpperCase()).filter(Boolean))).sort();
+        clsSelect.innerHTML = '<option value="">Semua Kelas</option>' +
+          classes.map(c => `<option value="${c}" ${c === currentFilter ? 'selected' : ''}>${c}</option>`).join('');
+      }
+      const view = document.getElementById('print-certificates-view');
+      if (view) view.classList.remove('hidden');
+      renderCertificatesView();
+    }
+
+    function closeCertificatesView() {
+      document.documentElement.classList.remove('printing-cert-html');
+      document.body.classList.remove('printing-certificates');
+      const view = document.getElementById('print-certificates-view');
+      if (view) view.classList.add('hidden');
+    }
+
+    function triggerCertificatesPrint() {
+      document.documentElement.classList.remove('printing-bulk-html', 'printing-report-html');
+      document.body.classList.remove('printing-bulk-slips', 'printing-class-report');
+      document.documentElement.classList.add('printing-cert-html');
+      document.body.classList.add('printing-certificates');
+      safeTriggerPrint();
+    }
+
+    function buildCertificateCardHtml(opts) {
+      let customLogoUrl = null;
+      try { customLogoUrl = localStorage.getItem(STORAGE_KEY_LOGO); } catch (e) {}
+      const logoSrc = customLogoUrl || OFFICIAL_SCHOOL_LOGO_SRC;
+      let customPahangUrl = null;
+      try { customPahangUrl = localStorage.getItem(STORAGE_KEY_PAHANG_LOGO); } catch (e) {}
+      const pahangLogoSrc = customPahangUrl || OFFICIAL_PAHANG_CREST_SRC;
+
+      const schoolName = (schoolInfo?.name || 'KAFA SEKOLAH KEBANGSAAN SUNGAI SOI').toUpperCase();
+      const schoolJawi = schoolInfo?.jawiName || 'كافا سكوله كبڠساءن سوڠاي سوي';
+      const schoolAddr = schoolInfo?.address || '25150 KUANTAN, PAHANG DARUL MAKMUR';
+      const schoolCode = schoolInfo?.code || 'CBA4104';
+      const ketuaName = (schoolInfo?.ketuaGuru || 'USTAZAH ASMAA BINTI SHAFIE').toUpperCase();
+      const examTitle = (typeof getActiveExamTitle === 'function' ? getActiveExamTitle() : 'PEPERIKSAAN KAFA 2026').toUpperCase();
+      const dateStr = new Date().toLocaleDateString('ms-MY', { day: '2-digit', month: 'long', year: 'numeric' });
+
+      return `
+        <div class="cert-page bg-white rounded-2xl shadow-lg border-[6px] border-double border-royal-900 p-4 sm:p-7 relative overflow-hidden">
+          <div class="border-2 border-gold-500 rounded-xl p-4 sm:p-7 flex flex-col justify-between min-h-[245mm] bg-gradient-to-b from-gold-50/30 via-white to-royal-50/30">
+            <!-- Kepala Sijil -->
+            <div class="flex items-center justify-between gap-3 border-b-2 border-gold-500/80 pb-4">
+              <img src="${logoSrc}" alt="Logo Sekolah" class="w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0" />
+              <div class="flex-1 text-center">
+                <p class="font-jawi text-lg sm:text-2xl font-bold text-royal-900 leading-snug" dir="rtl" lang="ms-Arab">${schoolJawi}</p>
+                <h2 class="text-sm sm:text-lg font-extrabold text-royal-950 uppercase tracking-wide">${schoolName}</h2>
+                <p class="text-[10px] sm:text-xs font-bold text-slate-600 uppercase">${schoolAddr} • KOD: ${schoolCode}</p>
+              </div>
+              <img src="${pahangLogoSrc}" alt="Logo Kanan" class="w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0" />
+            </div>
+
+            <!-- Badan Sijil -->
+            <div class="text-center space-y-4 my-auto py-6">
+              <div class="inline-block px-5 py-1.5 rounded-full bg-royal-900 text-gold-400 text-xs sm:text-sm font-extrabold tracking-widest uppercase border border-gold-400">
+                ${opts.badgeTitle}
+              </div>
+
+              <h1 class="text-2xl sm:text-3xl font-extrabold text-royal-950 tracking-tight uppercase">
+                ${opts.mainTitle}
+              </h1>
+
+              <p class="text-xs sm:text-sm font-semibold text-slate-600 italic">
+                Dengan penuh sukacita diperakui dan dianugerahkan kepada:
+              </p>
+
+              <div class="max-w-xl mx-auto bg-white/90 border-2 border-gold-500/70 rounded-2xl p-4 sm:p-5 shadow-sm space-y-1.5">
+                <p class="text-lg sm:text-2xl font-black text-royal-900 uppercase tracking-wide">${opts.studentName}</p>
+                <p class="text-xs sm:text-sm font-bold text-slate-700">NO. KAD PENGENALAN: <span class="text-royal-950">${opts.icFormatted}</span></p>
+                <p class="text-xs sm:text-sm font-extrabold text-royal-800 uppercase">TAHUN / KELAS: ${opts.kelas}</p>
+              </div>
+
+              <div class="max-w-xl mx-auto space-y-2 pt-2">
+                <p class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed">
+                  ${opts.achievementLine}
+                </p>
+                <div class="inline-block px-4 py-2 rounded-xl bg-royal-50 border border-royal-200 text-xs sm:text-sm font-extrabold text-royal-900">
+                  ${opts.scoreLine}
+                </div>
+                <p class="text-xs font-bold text-slate-600 uppercase pt-1">${examTitle}</p>
+              </div>
+            </div>
+
+            <!-- Tandatangan & Cop Rasmi -->
+            <div class="pt-6 border-t border-gold-500/60">
+              <div class="grid grid-cols-3 gap-4 items-end text-center text-xs">
+                <div>
+                  <div class="h-14 border-b border-dotted border-slate-500 w-4/5 mx-auto"></div>
+                  <p class="font-extrabold text-slate-900 uppercase mt-1.5">${opts.guruKelas}</p>
+                  <p class="text-[11px] font-semibold text-slate-600">Guru Kelas ${opts.kelas}</p>
+                </div>
+
+                <div class="flex flex-col items-center justify-center">
+                  <div class="w-20 h-20 rounded-full border-2 border-royal-900/50 text-royal-900/60 flex flex-col items-center justify-center text-[8px] font-extrabold uppercase leading-tight -rotate-6">
+                    <span>KAFA</span>
+                    <span>SK SUNGAI SOI</span>
+                    <span>25150 KUANTAN</span>
+                  </div>
+                  <p class="text-[10px] font-bold text-slate-500 mt-1.5">Tarikh: ${dateStr}</p>
+                </div>
+
+                <div>
+                  <div class="h-14 border-b border-dotted border-slate-500 w-4/5 mx-auto"></div>
+                  <p class="font-extrabold text-royal-900 uppercase mt-1.5">${ketuaName}</p>
+                  <p class="text-[11px] font-semibold text-slate-600">Ketua Guru KAFA, SK Sungai Soi</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCertificatesView() {
+      const root = document.getElementById('certificates-pages-root');
+      const countEl = document.getElementById('cert-total-count');
+      if (!root) return;
+
+      const certType = document.getElementById('cert-type-select')?.value || 'both';
+      const targetClass = (document.getElementById('cert-class-select')?.value || '').toUpperCase();
+      const classes = targetClass
+        ? [targetClass]
+        : Array.from(new Set(studentsData.map(s => (s.kelas || '').toUpperCase()).filter(Boolean))).sort();
+
+      const cards = [];
+
+      classes.forEach(cls => {
+        const clsStudents = studentsData.filter(s => (s.kelas || '').toUpperCase() === cls);
+        if (clsStudents.length === 0) return;
+
+        // Susun mengikut jumlah markah & peratus untuk Kecemerlangan Murid
+        const ranked = clsStudents
+          .map(stu => ({ stu, perf: computeStudentPerformance(stu) }))
+          .filter(x => x.perf.gradeCounts.TH < (x.perf.includedCount || KAFA_SUBJECTS.length))
+          .sort((a, b) => {
+            if (b.perf.totalMarks !== a.perf.totalMarks) return b.perf.totalMarks - a.perf.totalMarks;
+            return b.perf.percentage - a.perf.percentage;
+          });
+
+        // 1. Sijil Kecemerlangan Murid Mengikut Kelas
+        if (certType === 'both' || certType === 'top3' || certType === 'top5' || certType === 'all-excellent') {
+          let winners = [];
+          if (certType === 'all-excellent') {
+            winners = ranked.filter(x => x.perf.percentage >= 80);
+          } else {
+            const limit = certType === 'top5' ? 5 : 3;
+            winners = ranked.slice(0, limit);
+          }
+
+          const rankLabels = ['TEMPAT PERTAMA', 'TEMPAT KEDUA', 'TEMPAT KETIGA', 'TEMPAT KEEMPAT', 'TEMPAT KELIMA'];
+          winners.forEach((item, idx) => {
+            const posText = certType === 'all-excellent'
+              ? `PENCAPAIAN CEMERLANG (${item.perf.overallTier.tahap.toUpperCase()})`
+              : `${rankLabels[idx] || ('KEDUDUKAN #' + (idx + 1))} DALAM KELAS ${cls}`;
+            cards.push(buildCertificateCardHtml({
+              badgeTitle: 'SIJIL PENGIKTIRAFAN KECEMERLANGAN',
+              mainTitle: 'SIJIL KECEMERLANGAN MURID',
+              studentName: item.stu.nama,
+              icFormatted: formatMyKidDisplay(item.stu.mykid),
+              kelas: cls,
+              guruKelas: item.stu.guruKelas || getClassTeacher(cls),
+              achievementLine: `Atas pencapaian cemerlang meraih <strong>${posText}</strong>`,
+              scoreLine: `Jumlah Markah: ${item.perf.totalMarks} / ${item.perf.maxMarks} (${item.perf.percentage.toFixed(2)}%) • Gred: ${item.perf.gradeSummaryStr}`
+            }));
+          });
+        }
+
+        // 2. Sijil Subjek Terbaik Mengikut Kelas
+        if (certType === 'both' || certType === 'best-subject') {
+          subjectsConfig.forEach((subj, subjIdx) => {
+            if (!isSubjectActiveForClass(subj, cls)) return;
+            const maxM = getSubjectMaxMarkForClass(subj, cls);
+
+            let bestScore = -1;
+            let bestList = [];
+            clsStudents.forEach(stu => {
+              const raw = stu.marks ? stu.marks[subjIdx] : 'TH';
+              if (raw === undefined || raw === null || String(raw).toUpperCase() === 'TH' || raw === '') return;
+              const num = Number(raw);
+              if (Number.isNaN(num)) return;
+              if (num > bestScore) {
+                bestScore = num;
+                bestList = [stu];
+              } else if (num === bestScore) {
+                bestList.push(stu);
+              }
+            });
+
+            if (bestScore > 0 && bestList.length > 0) {
+              const pct = Math.round((bestScore / maxM) * 100);
+              const grd = getGradeFromScore(pct).grade;
+              bestList.forEach(stu => {
+                cards.push(buildCertificateCardHtml({
+                  badgeTitle: 'ANUGERAH MATA PELAJARAN TERBAIK',
+                  mainTitle: 'SIJIL SUBJEK TERBAIK',
+                  studentName: stu.nama,
+                  icFormatted: formatMyKidDisplay(stu.mykid),
+                  kelas: cls,
+                  guruKelas: stu.guruKelas || getClassTeacher(cls),
+                  achievementLine: `Sebagai <strong>Pelajar Terbaik Mata Pelajaran ${subj.name.toUpperCase()}</strong> bagi kelas <strong>${cls}</strong>`,
+                  scoreLine: `Markah Tertinggi: ${bestScore} / ${maxM} (${pct}%) • Gred ${grd}`
+                }));
+              });
+            }
+          });
+        }
+      });
+
+      if (countEl) countEl.textContent = cards.length;
+      if (cards.length === 0) {
+        root.innerHTML = '<div class="bg-white rounded-2xl p-8 text-center text-slate-500 font-bold border border-slate-200">Tiada rekod murid yang layak ditemui untuk pilihan sijil ini.</div>';
+      } else {
+        root.innerHTML = cards.join('');
+      }
     }
 
     function previewFromManage(mykid) {
