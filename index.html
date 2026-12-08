@@ -10263,7 +10263,7 @@
       updateCloudStatusBadge('Menyimpan ke Awan...', 'syncing');
       cloudAutoSyncTimer = setTimeout(() => {
         syncAllExamsToGoogleSheet(true);
-      }, 900);
+      }, 300);
     }
 
     async function syncAllExamsToGoogleSheet(silent = false) {
@@ -10316,27 +10316,24 @@
           examSessions: examsPayload,
           portalState: buildPortalStatePayload()
         });
-        let verifiedOk = false;
+        if (window.__cloudSyncInFlight) {
+          window.__cloudSyncQueued = true;
+          return true;
+        }
+        window.__cloudSyncInFlight = true;
         try {
-          const resp = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: payloadStr
-          });
-          if (resp.ok) {
-            const resJson = await resp.json().catch(() => null);
-            if (resJson && resJson.status === 'error') {
-              throw new Error(resJson.message || 'Ralat Apps Script');
-            }
-            verifiedOk = true;
-          }
-        } catch (corsErr) {
           await fetch(url, {
             method: 'POST',
             mode: 'no-cors',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: payloadStr
           });
+        } finally {
+          window.__cloudSyncInFlight = false;
+          if (window.__cloudSyncQueued) {
+            window.__cloudSyncQueued = false;
+            setTimeout(() => syncAllExamsToGoogleSheet(true), 250);
+          }
         }
         const timeNow = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
         updateCloudStatusBadge(`Disegerak (${timeNow})`, 'ok');
@@ -10716,11 +10713,18 @@
         active.students = studentsData;
       }
       try {
-        localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(studentsData));
         localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(examSessions));
         localStorage.setItem(STORAGE_KEY_ACTIVE_EXAM, activeExamId);
+        localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(studentsData));
       } catch (e) {
-        console.warn('Gagal menyimpan ke localStorage:', e);
+        try {
+          localStorage.removeItem(STORAGE_KEY_STUDENTS);
+          localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(examSessions));
+          localStorage.setItem(STORAGE_KEY_ACTIVE_EXAM, activeExamId);
+        } catch (e2) {
+          console.warn('Gagal menyimpan ke localStorage:', e2);
+          showToast('Ruang storan pelayar penuh. Data sedang disegerakkan terus ke awan.', 'warning');
+        }
       }
       populateExamSelectors();
       updateRecordCountBadge();
@@ -12746,7 +12750,7 @@
         studentsData = parsedStudents;
       } else {
         parsedStudents.forEach(newStu => {
-          const existingIdx = studentsData.findIndex(s => s.mykid === newStu.mykid);
+          const existingIdx = studentsData.findIndex(s => normalizeMyKid(s.mykid) === normalizeMyKid(newStu.mykid));
           if (existingIdx >= 0) {
             if (!newStu.noTel && studentsData[existingIdx].noTel) {
               newStu.noTel = studentsData[existingIdx].noTel;
@@ -12981,7 +12985,7 @@
       }
 
       toSave.forEach(newStu => {
-        const existingIdx = studentsData.findIndex(s => s.mykid === newStu.mykid);
+        const existingIdx = studentsData.findIndex(s => normalizeMyKid(s.mykid) === normalizeMyKid(newStu.mykid));
         if (existingIdx >= 0) {
           if (!newStu.noTel && studentsData[existingIdx].noTel) {
             newStu.noTel = studentsData[existingIdx].noTel;
@@ -13060,7 +13064,7 @@
         marks
       };
 
-      const existingIdx = studentsData.findIndex(s => s.mykid === mykid);
+      const existingIdx = studentsData.findIndex(s => normalizeMyKid(s.mykid) === normalizeMyKid(mykid));
       if (existingIdx >= 0) {
         studentsData[existingIdx] = newRecord;
       } else {
