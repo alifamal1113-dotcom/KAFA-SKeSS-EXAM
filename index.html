@@ -10036,7 +10036,21 @@
       } catch (e) {}
 
       if (!htmlSource || !htmlSource.includes('DEFAULT_CLOUD_SYNC_URL')) {
-        htmlSource = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const clone = document.documentElement.cloneNode(true);
+        ['manage-student-list', 'bulk-rows-container'].forEach(id => {
+          const el = clone.querySelector('#' + id);
+          if (el) el.innerHTML = '';
+        });
+        ['teacher-modal', 'delete-modal', 'toast-container'].forEach(id => {
+          const el = clone.querySelector('#' + id);
+          if (el && id !== 'toast-container') el.classList.add('hidden');
+          if (el && id === 'toast-container') el.innerHTML = '';
+        });
+        const slipSec = clone.querySelector('#slip-section');
+        if (slipSec) slipSec.classList.add('hidden');
+        const searchSec = clone.querySelector('#search-section');
+        if (searchSec) searchSec.classList.remove('hidden');
+        htmlSource = '<!DOCTYPE html>\n' + clone.outerHTML;
       }
 
       const updatedHtml = htmlSource.replace(
@@ -10080,13 +10094,25 @@
     function buildPortalStatePayload() {
       const current = getActiveExamSession();
       if (current) current.students = studentsData;
+      let customLogo = '';
+      let pahangLogo = '';
+      let slipPrintCfg = null;
+      try { customLogo = localStorage.getItem(STORAGE_KEY_LOGO) || ''; } catch (e) {}
+      try { pahangLogo = localStorage.getItem(STORAGE_KEY_PAHANG_LOGO) || ''; } catch (e) {}
+      try {
+        const rawCfg = localStorage.getItem(STORAGE_KEY_SLIP_PRINT_CFG);
+        if (rawCfg) slipPrintCfg = JSON.parse(rawCfg);
+      } catch (e) {}
       return {
         examSessions,
         activeExamId,
         schoolInfo,
         subjectsConfig,
         calcSettings,
-        classTeachers
+        classTeachers,
+        customLogo,
+        pahangLogo,
+        slipPrintCfg
       };
     }
 
@@ -10097,7 +10123,15 @@
         if (state.schoolInfo && typeof state.schoolInfo === 'object') {
           schoolInfo = { ...DEFAULT_SCHOOL_INFO, ...state.schoolInfo };
           localStorage.setItem(STORAGE_KEY_SCHOOL, JSON.stringify(schoolInfo));
-        if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
+        }
+        if (typeof state.customLogo === 'string' && state.customLogo) {
+          try { localStorage.setItem(STORAGE_KEY_LOGO, state.customLogo); } catch (e) {}
+        }
+        if (typeof state.pahangLogo === 'string' && state.pahangLogo) {
+          try { localStorage.setItem(STORAGE_KEY_PAHANG_LOGO, state.pahangLogo); } catch (e) {}
+        }
+        if (state.slipPrintCfg && typeof state.slipPrintCfg === 'object') {
+          try { localStorage.setItem(STORAGE_KEY_SLIP_PRINT_CFG, JSON.stringify(state.slipPrintCfg)); } catch (e) {}
         }
         if (Array.isArray(state.subjectsConfig) && state.subjectsConfig.length > 0) {
           subjectsConfig = state.subjectsConfig;
@@ -10106,12 +10140,10 @@
         if (state.calcSettings && typeof state.calcSettings === 'object') {
           calcSettings = { ...DEFAULT_CALC_SETTINGS, ...state.calcSettings };
           localStorage.setItem(STORAGE_KEY_CALC, JSON.stringify(calcSettings));
-        if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
         }
         if (state.classTeachers && typeof state.classTeachers === 'object') {
           classTeachers = { ...DEFAULT_CLASS_TEACHERS, ...state.classTeachers };
           localStorage.setItem(STORAGE_KEY_CLASS_TEACHERS, JSON.stringify(classTeachers));
-        if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
         }
         if (Array.isArray(state.examSessions) && state.examSessions.length > 0) {
           examSessions = state.examSessions;
@@ -10128,13 +10160,20 @@
 
         syncKafaSubjectsList();
         applySchoolInfoToUI();
+        if (typeof renderSchoolLogos === 'function') renderSchoolLogos();
+        if (typeof applySlipPrintSettings === 'function') applySlipPrintSettings();
         populateExamSelectors();
         populateClassDropdowns();
         renderSubjectsEditor();
         renderManualSubjectInputs();
+        if (typeof initBulkRows === 'function') initBulkRows();
         updateRecordCountBadge();
         if (typeof renderManageStudentList === 'function') renderManageStudentList();
         if (typeof renderTeacherDashboard === 'function') renderTeacherDashboard();
+        if (currentRenderedStudent && typeof renderStudentSlip === 'function') {
+          const updatedStu = studentsData.find(s => normalizeMyKid(s.mykid) === normalizeMyKid(currentRenderedStudent.mykid));
+          if (updatedStu) renderStudentSlip(updatedStu);
+        }
         updateCloudStatusBadge(updatedAt ? `Disegerak (${updatedAt})` : 'Disegerak Awan', 'ok');
         return true;
       } finally {
@@ -10266,18 +10305,35 @@
       try {
         updateCloudStatusBadge('Menghantar ke Awan...', 'syncing');
         if (!silent) showToast('Sedang menyimpan & menyegerak semua rekod ke Google Sheet...', 'info');
-        await fetch(url, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'sync_all_exams',
-            schoolInfo,
-            subjects: subjectsConfig.map(s => s.name),
-            examSessions: examsPayload,
-            portalState: buildPortalStatePayload()
-          })
+        const payloadStr = JSON.stringify({
+          action: 'sync_all_exams',
+          schoolInfo,
+          subjects: subjectsConfig.map(s => s.name),
+          examSessions: examsPayload,
+          portalState: buildPortalStatePayload()
         });
+        let verifiedOk = false;
+        try {
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: payloadStr
+          });
+          if (resp.ok) {
+            const resJson = await resp.json().catch(() => null);
+            if (resJson && resJson.status === 'error') {
+              throw new Error(resJson.message || 'Ralat Apps Script');
+            }
+            verifiedOk = true;
+          }
+        } catch (corsErr) {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: payloadStr
+          });
+        }
         const timeNow = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
         updateCloudStatusBadge(`Disegerak (${timeNow})`, 'ok');
         if (!silent) showToast(`Semua ${examsPayload.length} rekod peperiksaan & tetapan berjaya disimpan ke awan!`, 'success');
