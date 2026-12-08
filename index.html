@@ -10170,9 +10170,9 @@
         updateRecordCountBadge();
         if (typeof renderManageStudentList === 'function') renderManageStudentList();
         if (typeof renderTeacherDashboard === 'function') renderTeacherDashboard();
-        if (currentRenderedStudent && typeof renderStudentSlip === 'function') {
-          const updatedStu = studentsData.find(s => normalizeMyKid(s.mykid) === normalizeMyKid(currentRenderedStudent.mykid));
-          if (updatedStu) renderStudentSlip(updatedStu);
+        if (typeof currentSelectedStudent !== 'undefined' && currentSelectedStudent && typeof displayStudentSlip === 'function') {
+          const updatedStu = studentsData.find(s => normalizeMyKid(s.mykid) === normalizeMyKid(currentSelectedStudent.mykid));
+          if (updatedStu) displayStudentSlip(updatedStu);
         }
         updateCloudStatusBadge(updatedAt ? `Disegerak (${updatedAt})` : 'Disegerak Awan', 'ok');
         return true;
