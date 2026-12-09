@@ -10990,6 +10990,10 @@
       return clean.length > 4 ? `${'*'.repeat(clean.length - 4)}${clean.slice(-4)}` : '****';
     }
 
+    function normalizeMyKid(val) {
+      return String(val || '').replace(/[^0-9]/g, '');
+    }
+
     function formatMyKidDisplay(rawIc) {
       const clean = String(rawIc || '').replace(/[^0-9]/g, '');
       if (clean.length === 12) {
