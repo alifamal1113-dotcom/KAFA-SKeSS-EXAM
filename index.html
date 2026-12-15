@@ -9432,7 +9432,8 @@
       if (typeof loadCloudStateFromServer === 'function') {
         loadCloudStateFromServer(true);
         document.addEventListener('visibilitychange', () => {
-          if (!document.hidden && !window.__cloudSyncInFlight && !cloudAutoSyncTimer) {
+          const sinceSave = Date.now() - (window.__lastLocalSaveAt || 0);
+          if (!document.hidden && !window.__cloudSyncInFlight && !cloudAutoSyncTimer && sinceSave > 8000) {
             loadCloudStateFromServer(true);
           }
         });
@@ -9943,9 +9944,19 @@
       showToast(`Rekod peperiksaan baharu "${title}" berjaya dicipta & disimpan (${newStudents.length} murid)! Rekod lama kekal selamat.`, 'success');
     }
 
-    function manualSaveCurrentExam() {
+    async function manualSaveCurrentExam() {
+      window.__lastLocalSaveAt = Date.now();
+      clearTimeout(cloudAutoSyncTimer);
+      cloudAutoSyncTimer = null;
       saveStudentsToStorage();
-      showToast(`Rekod "${getActiveExamTitle()}" (${studentsData.length} murid) telah disimpan.`, 'success');
+      clearTimeout(cloudAutoSyncTimer);
+      cloudAutoSyncTimer = null;
+      const url = getConfiguredCloudUrl();
+      if (url && url.startsWith('https://script.google.com/')) {
+        await syncAllExamsToGoogleSheet(false);
+      } else {
+        showToast(`Rekod "${getActiveExamTitle()}" (${studentsData.length} murid) telah disimpan di pelayar.`, 'success');
+      }
     }
 
     function deleteActiveExamSession() {
@@ -10325,9 +10336,11 @@
       if (window.__isApplyingCloudState) return;
       const url = getConfiguredCloudUrl();
       if (!url || !url.startsWith('https://script.google.com/')) return;
+      window.__lastLocalSaveAt = Date.now();
       clearTimeout(cloudAutoSyncTimer);
       updateCloudStatusBadge('Menyimpan ke Awan...', 'syncing');
       cloudAutoSyncTimer = setTimeout(() => {
+        cloudAutoSyncTimer = null;
         syncAllExamsToGoogleSheet(true);
       }, 300);
     }
@@ -13094,6 +13107,7 @@
       const stu = studentsData.find(s => s.mykid === mykid);
       if (!stu) return;
       window.__editingSingleStudent = true;
+      window.__editingOriginalMykid = stu.mykid || '';
       switchTeacherTab('manual');
       switchManualMode('single');
       window.__editingSingleStudent = false;
@@ -13152,7 +13166,12 @@
         marks
       };
 
-      const existingIdx = studentsData.findIndex(s => normalizeMyKid(s.mykid) === normalizeMyKid(mykid));
+      const origKey = window.__editingOriginalMykid ? normalizeMyKid(window.__editingOriginalMykid) : '';
+      let existingIdx = origKey ? studentsData.findIndex(s => normalizeMyKid(s.mykid) === origKey) : -1;
+      if (existingIdx < 0) {
+        existingIdx = studentsData.findIndex(s => normalizeMyKid(s.mykid) === normalizeMyKid(mykid));
+      }
+      window.__editingOriginalMykid = '';
       if (existingIdx >= 0) {
         studentsData[existingIdx] = newRecord;
       } else {
