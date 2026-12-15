@@ -75,7 +75,25 @@
     }
 
     /* Pengoptimuman Cetakan Bebas (Guru Bebas Pilih Saiz Kertas & Susunan Di Pelayar) */
+    .cert-editable {
+      transition: background-color 0.15s, outline 0.15s;
+      border-radius: 4px;
+      padding: 1px 4px;
+    }
+    .cert-editable:hover {
+      outline: 1px dashed #d97706;
+      background-color: rgba(254, 243, 199, 0.4);
+      cursor: text;
+    }
+    .cert-editable:focus {
+      outline: 2px solid #0f2c67;
+      background-color: rgba(239, 246, 255, 0.6);
+    }
     @media print {
+      .cert-editable, .cert-editable:hover, .cert-editable:focus {
+        outline: none !important;
+        background: transparent !important;
+      }
       @page {
         margin: 5mm;
       }
@@ -1396,16 +1414,24 @@
                   </button>
                 </div>
               </div>
-              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-gold-300/60">
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-gold-300/60">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <select id="manage-move-target-class" class="flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-royal-900"></select>
-                  <button type="button" onclick="moveSelectedStudentsClass()" class="px-3 py-1.5 rounded-lg bg-royal-900 hover:bg-royal-800 text-white font-extrabold text-xs shadow-sm transition">
-                    Pindah Kelas
+                  <button type="button" id="btn-move-selected" onclick="moveSelectedStudentsClass()" class="px-3 py-1.5 rounded-lg bg-royal-900 hover:bg-royal-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow-sm transition" disabled>
+                    Pindah Dipilih
+                  </button>
+                  <button type="button" onclick="moveFilteredStudentsClass()" class="px-2.5 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-[11px] shadow-sm transition" title="Pindah semua murid yang sedang dipaparkan dalam senarai ke kelas sasaran">
+                    Pindah Semua Senarai
                   </button>
                 </div>
-                <button type="button" id="btn-delete-selected" onclick="deleteSelectedStudents()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow-sm transition" disabled>
-                  Padam Dipilih
-                </button>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" id="btn-delete-selected" onclick="deleteSelectedStudents()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow-sm transition" disabled>
+                    Padam Dipilih
+                  </button>
+                  <button type="button" onclick="deleteFilteredStudentsBulk()" class="px-2.5 py-1.5 rounded-lg bg-rose-900 hover:bg-rose-950 text-white font-extrabold text-[11px] shadow-sm transition" title="Padam semua murid yang sedang ditapis dalam senarai">
+                    Padam Semua Senarai
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1769,6 +1795,28 @@
           </div>
         </div>
       </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-slate-200 text-xs">
+        <div>
+          <label for="cert-custom-exam" class="block text-[11px] font-extrabold text-slate-700 mb-1">Tajuk Peperiksaan (Semua Sijil)</label>
+          <input type="text" id="cert-custom-exam" oninput="renderCertificatesView()" placeholder="Auto ikut peperiksaan aktif" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-xs" />
+        </div>
+        <div>
+          <label for="cert-signer-name" class="block text-[11px] font-extrabold text-slate-700 mb-1">Nama Penandatangan</label>
+          <input type="text" id="cert-signer-name" oninput="renderCertificatesView()" placeholder="Nama penandatangan" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-xs" />
+        </div>
+        <div>
+          <label for="cert-signer-title" class="block text-[11px] font-extrabold text-slate-700 mb-1">Jawatan Penandatangan</label>
+          <input type="text" id="cert-signer-title" oninput="renderCertificatesView()" value="KETUA GURU KAFA" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-xs" />
+        </div>
+        <div>
+          <label for="cert-signer-school" class="block text-[11px] font-extrabold text-slate-700 mb-1">Nama Sekolah (Tandatangan)</label>
+          <input type="text" id="cert-signer-school" oninput="renderCertificatesView()" value="SEK. KEB. SUNGAI SOI KUANTAN" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-xs" />
+        </div>
+      </div>
+      <p class="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+        Tip Edit Terus: Klik mana-mana teks di atas sijil (nama murid, No. KP, tempat, kelas, tajuk, atau tandatangan) untuk mengubahnya secara terus sebelum mencetak.
+      </p>
     </div>
 
     <div id="certificates-pages-root" class="max-w-4xl mx-auto space-y-6 print:max-w-none print:space-y-0">
@@ -13237,6 +13285,11 @@
       if (badge) badge.textContent = `${checked.length} dipilih`;
       const selAll = document.getElementById('manage-select-all');
       if (selAll) selAll.checked = all.length > 0 && checked.length === all.length;
+      const moveBtn = document.getElementById('btn-move-selected');
+      if (moveBtn) {
+        moveBtn.disabled = checked.length === 0;
+        moveBtn.textContent = checked.length > 0 ? `Pindah Dipilih (${checked.length})` : 'Pindah Dipilih';
+      }
       const delBtn = document.getElementById('btn-delete-selected');
       if (delBtn) {
         delBtn.disabled = checked.length === 0;
@@ -13250,28 +13303,73 @@
         showToast('Sila tanda sekurang-kurangnya satu nama pelajar untuk dipadam.', 'warning');
         return;
       }
-      const selectedIds = new Set(checkedBoxes.map(b => b.getAttribute('data-mykid')).filter(Boolean));
-      const remainingCount = studentsData.filter(s => !selectedIds.has(s.mykid)).length;
-      if (remainingCount < 1) {
-        showToast('Sekurang-kurangnya satu rekod pelajar mesti dikekalkan dalam sistem.', 'warning');
-        return;
-      }
-      const previewNames = studentsData
-        .filter(s => selectedIds.has(s.mykid))
-        .slice(0, 4)
-        .map(s => s.nama)
-        .join(', ');
-      const extraTxt = selectedIds.size > 4 ? ` dan ${selectedIds.size - 4} lagi` : '';
+      const selectedIds = new Set(checkedBoxes.map(b => normalizeMyKid(b.getAttribute('data-mykid'))).filter(Boolean));
+      const matched = studentsData.filter(s => selectedIds.has(normalizeMyKid(s.mykid)));
+      const previewNames = matched.slice(0, 4).map(s => s.nama).join(', ');
+      const extraTxt = matched.length > 4 ? ` dan ${matched.length - 4} lagi` : '';
       openSecureDeleteModal({
         tier: 'standard',
-        confirmText: `Sahkan Padam (${selectedIds.size} Pelajar)`,
-        title: `Padam ${selectedIds.size} Rekod Pelajar Dipilih`,
+        confirmText: `Sahkan Padam (${matched.length} Pelajar)`,
+        title: `Padam ${matched.length} Rekod Pelajar Dipilih`,
         desc: `Rekod pelajar berikut bersama markah mereka dalam peperiksaan aktif akan dipadam secara kekal: ${previewNames}${extraTxt}.`,
         onConfirm: () => {
-          studentsData = studentsData.filter(s => !selectedIds.has(s.mykid));
+          studentsData = studentsData.filter(s => !selectedIds.has(normalizeMyKid(s.mykid)));
           saveStudentsToStorage();
           renderManageStudentList();
-          showToast(`Berjaya memadam ${selectedIds.size} rekod pelajar yang dipilih.`, 'success');
+          showToast(`Berjaya memadam ${matched.length} rekod pelajar yang dipilih.`, 'success');
+        }
+      });
+    }
+
+    function getFilteredManageMyKids() {
+      return Array.from(document.querySelectorAll('#manage-student-list .manage-stu-checkbox'))
+        .map(b => normalizeMyKid(b.getAttribute('data-mykid')))
+        .filter(Boolean);
+    }
+
+    function moveFilteredStudentsClass() {
+      const ids = new Set(getFilteredManageMyKids());
+      if (ids.size === 0) {
+        showToast('Tiada rekod murid dalam senarai semasa untuk dipindahkan.', 'warning');
+        return;
+      }
+      const targetClass = (document.getElementById('manage-move-target-class')?.value || '').toUpperCase();
+      if (!targetClass) {
+        showToast('Sila pilih kelas sasaran.', 'warning');
+        return;
+      }
+      let movedCount = 0;
+      studentsData.forEach(stu => {
+        if (ids.has(normalizeMyKid(stu.mykid))) {
+          stu.kelas = targetClass;
+          stu.guruKelas = getClassTeacher(targetClass);
+          movedCount++;
+        }
+      });
+      saveStudentsToStorage();
+      renderManageStudentList();
+      showToast(`Berjaya memindahkan semua ${movedCount} murid dalam senarai ke kelas ${targetClass}!`, 'success');
+    }
+
+    function deleteFilteredStudentsBulk() {
+      const ids = new Set(getFilteredManageMyKids());
+      if (ids.size === 0) {
+        showToast('Tiada rekod murid dalam senarai semasa untuk dipadam.', 'warning');
+        return;
+      }
+      const matched = studentsData.filter(s => ids.has(normalizeMyKid(s.mykid)));
+      const previewNames = matched.slice(0, 4).map(s => s.nama).join(', ');
+      const extraTxt = matched.length > 4 ? ` dan ${matched.length - 4} lagi` : '';
+      openSecureDeleteModal({
+        tier: 'standard',
+        confirmText: `Sahkan Padam Semua (${matched.length} Pelajar)`,
+        title: `Padam Pukal ${matched.length} Rekod dalam Senarai`,
+        desc: `Semua ${matched.length} rekod yang sedang ditapis dalam senarai (${previewNames}${extraTxt}) akan dipadam secara kekal daripada peperiksaan aktif.`,
+        onConfirm: () => {
+          studentsData = studentsData.filter(s => !ids.has(normalizeMyKid(s.mykid)));
+          saveStudentsToStorage();
+          renderManageStudentList();
+          showToast(`Berjaya memadam secara pukal ${matched.length} rekod pelajar!`, 'success');
         }
       });
     }
@@ -13532,7 +13630,7 @@
           showToast('Sila tanda (select) sekurang-kurangnya seorang murid untuk dicetak secara pukal.', 'warning');
           return;
         }
-        const mykids = new Set(checked.map(b => b.getAttribute('data-mykid')));
+        const mykids = new Set(checked.map(b => normalizeMyKid(b.getAttribute('data-mykid'))).filter(Boolean));
         targets = studentsData.filter(s => mykids.has(s.mykid));
       } else {
         const searchQuery = (document.getElementById('manage-search-input')?.value || '').trim().toUpperCase();
@@ -13585,7 +13683,7 @@
       const mykids = new Set(checked.map(b => b.getAttribute('data-mykid')));
       let movedCount = 0;
       studentsData.forEach(stu => {
-        if (mykids.has(stu.mykid)) {
+        if (mykids.has(normalizeMyKid(stu.mykid))) {
           stu.kelas = targetClass;
           stu.guruKelas = getClassTeacher(targetClass);
           movedCount++;
@@ -13730,6 +13828,10 @@
       }
       const view = document.getElementById('print-certificates-view');
       if (view) view.classList.remove('hidden');
+      const exInp = document.getElementById('cert-custom-exam');
+      if (exInp && !exInp.value && typeof getActiveExamTitle === 'function') exInp.value = getActiveExamTitle().toUpperCase();
+      const sgInp = document.getElementById('cert-signer-name');
+      if (sgInp && !sgInp.value) sgInp.value = (schoolInfo?.ketuaGuru || 'USTAZAH ASMAA BINTI SHAFIE').toUpperCase();
       renderCertificatesView();
     }
 
@@ -13752,86 +13854,58 @@
       let customLogoUrl = null;
       try { customLogoUrl = localStorage.getItem(STORAGE_KEY_LOGO); } catch (e) {}
       const logoSrc = customLogoUrl || OFFICIAL_SCHOOL_LOGO_SRC;
-      let customPahangUrl = null;
-      try { customPahangUrl = localStorage.getItem(STORAGE_KEY_PAHANG_LOGO); } catch (e) {}
-      const pahangLogoSrc = customPahangUrl || OFFICIAL_PAHANG_CREST_SRC;
 
       const schoolName = (schoolInfo?.name || 'KAFA SEKOLAH KEBANGSAAN SUNGAI SOI').toUpperCase();
-      const schoolJawi = schoolInfo?.jawiName || 'كافا سكوله كبڠساءن سوڠاي سوي';
-      const schoolAddr = schoolInfo?.address || '25150 KUANTAN, PAHANG DARUL MAKMUR';
-      const schoolCode = schoolInfo?.code || 'CBA4104';
-      const ketuaName = (schoolInfo?.ketuaGuru || 'USTAZAH ASMAA BINTI SHAFIE').toUpperCase();
-      const examTitle = (typeof getActiveExamTitle === 'function' ? getActiveExamTitle() : 'PEPERIKSAAN KAFA 2026').toUpperCase();
-      const dateStr = new Date().toLocaleDateString('ms-MY', { day: '2-digit', month: 'long', year: 'numeric' });
+      const schoolJawi = schoolInfo?.jawiName || 'كافا سكوله كبغساءن سوغاي سوي';
+      const schoolAddr = (schoolInfo?.address || '25150 KUANTAN, PAHANG DARUL MAKMUR').toUpperCase();
+      const customExam = (document.getElementById('cert-custom-exam')?.value || '').trim();
+      const customSigner = (document.getElementById('cert-signer-name')?.value || '').trim();
+      const customTitle = (document.getElementById('cert-signer-title')?.value || '').trim();
+      const customSignerSchool = (document.getElementById('cert-signer-school')?.value || '').trim();
+
+      const ketuaName = (customSigner || schoolInfo?.ketuaGuru || 'USTAZAH ASMAA BINTI SHAFIE').toUpperCase();
+      const signerTitle = (customTitle || 'KETUA GURU KAFA').toUpperCase();
+      const signerSchool = (customSignerSchool || 'SEK. KEB. SUNGAI SOI KUANTAN').toUpperCase();
+      const examTitle = (customExam || (typeof getActiveExamTitle === 'function' ? getActiveExamTitle() : 'PEPERIKSAAN KAFA 2026')).toUpperCase();
 
       return `
-        <div class="cert-page bg-white rounded-2xl shadow-lg border-[6px] border-double border-royal-900 p-4 sm:p-7 relative overflow-hidden">
-          <div class="border-2 border-gold-500 rounded-xl p-4 sm:p-7 flex flex-col justify-between min-h-[245mm] bg-gradient-to-b from-gold-50/30 via-white to-royal-50/30">
-            <!-- Kepala Sijil -->
-            <div class="flex items-center justify-between gap-3 border-b-2 border-gold-500/80 pb-4">
-              <img src="${logoSrc}" alt="Logo Sekolah" class="w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0" />
-              <div class="flex-1 text-center">
-                <p class="font-jawi text-lg sm:text-2xl font-bold text-royal-900 leading-snug" dir="rtl" lang="ms-Arab">${schoolJawi}</p>
-                <h2 class="text-sm sm:text-lg font-extrabold text-royal-950 uppercase tracking-wide">${schoolName}</h2>
-                <p class="text-[10px] sm:text-xs font-bold text-slate-600 uppercase">${schoolAddr} • KOD: ${schoolCode}</p>
-              </div>
-              <img src="${pahangLogoSrc}" alt="Logo Kanan" class="w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0" />
+        <div class="cert-page bg-white rounded-xl shadow-md border border-slate-200 px-8 py-10 sm:px-14 sm:py-12 relative">
+          <div class="flex flex-col justify-between min-h-[250mm] text-center text-slate-950">
+            <div class="space-y-2 pt-2">
+              <img src="${logoSrc}" alt="Logo Sekolah" class="w-24 h-24 sm:w-28 sm:h-28 object-contain mx-auto mb-3" />
+              <p contenteditable="true" class="cert-editable font-jawi text-2xl sm:text-3xl font-bold text-slate-950 leading-snug" dir="rtl" lang="ms-Arab">${schoolJawi}</p>
+              <h2 contenteditable="true" class="cert-editable text-base sm:text-xl font-black text-slate-950 uppercase tracking-wide">${schoolName}</h2>
+              <p contenteditable="true" class="cert-editable text-xs sm:text-base font-extrabold text-slate-900 uppercase">${schoolAddr}</p>
             </div>
 
-            <!-- Badan Sijil -->
-            <div class="text-center space-y-4 my-auto py-6">
-              <div class="inline-block px-5 py-1.5 rounded-full bg-royal-900 text-gold-400 text-xs sm:text-sm font-extrabold tracking-widest uppercase border border-gold-400">
-                ${opts.badgeTitle}
-              </div>
+            <div class="my-auto py-6 space-y-3">
+              <p contenteditable="true" class="cert-editable font-jawi text-4xl sm:text-5xl font-bold text-slate-950 leading-tight py-2" dir="rtl" lang="ms-Arab">سِيجِيلْ كَچَمَرْلَاڠَنْ</p>
 
-              <h1 class="text-2xl sm:text-3xl font-extrabold text-royal-950 tracking-tight uppercase">
-                ${opts.mainTitle}
-              </h1>
-
-              <p class="text-xs sm:text-sm font-semibold text-slate-600 italic">
-                Dengan penuh sukacita diperakui dan dianugerahkan kepada:
+              <p contenteditable="true" class="cert-editable text-base sm:text-lg italic font-semibold text-slate-900 leading-snug pt-1">
+                penghargaan dan tahniah<br />kepada
               </p>
 
-              <div class="max-w-xl mx-auto bg-white/90 border-2 border-gold-500/70 rounded-2xl p-4 sm:p-5 shadow-sm space-y-1.5">
-                <p class="text-lg sm:text-2xl font-black text-royal-900 uppercase tracking-wide">${opts.studentName}</p>
-                <p class="text-xs sm:text-sm font-bold text-slate-700">NO. KAD PENGENALAN: <span class="text-royal-950">${opts.icFormatted}</span></p>
-                <p class="text-xs sm:text-sm font-extrabold text-royal-800 uppercase">TAHUN / KELAS: ${opts.kelas}</p>
+              <div class="pt-3 space-y-1">
+                <p contenteditable="true" class="cert-editable text-base sm:text-xl font-black text-slate-950 uppercase tracking-wide">${opts.studentName}</p>
+                <p contenteditable="true" class="cert-editable text-base sm:text-xl font-black text-slate-950 tracking-wide">${opts.icFormatted}</p>
               </div>
 
-              <div class="max-w-xl mx-auto space-y-2 pt-2">
-                <p class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed">
-                  ${opts.achievementLine}
-                </p>
-                <div class="inline-block px-4 py-2 rounded-xl bg-royal-50 border border-royal-200 text-xs sm:text-sm font-extrabold text-royal-900">
-                  ${opts.scoreLine}
-                </div>
-                <p class="text-xs font-bold text-slate-600 uppercase pt-1">${examTitle}</p>
+              <div class="pt-2 space-y-1.5 text-base sm:text-lg text-slate-900">
+                <p contenteditable="true" class="cert-editable font-medium">${opts.introLine}</p>
+                <p contenteditable="true" class="cert-editable text-base sm:text-xl font-black text-slate-950 uppercase">${opts.awardText}</p>
+                <p contenteditable="true" class="cert-editable font-medium">bagi kelas</p>
+                <p contenteditable="true" class="cert-editable text-base sm:text-xl font-black text-slate-950 uppercase">${opts.kelas}</p>
+                <p contenteditable="true" class="cert-editable font-medium">di dalam</p>
+                <p contenteditable="true" class="cert-editable text-base sm:text-xl font-black text-slate-950 uppercase tracking-wide">${examTitle}</p>
               </div>
             </div>
 
-            <!-- Tandatangan & Cop Rasmi -->
-            <div class="pt-6 border-t border-gold-500/60">
-              <div class="grid grid-cols-3 gap-4 items-end text-center text-xs">
-                <div>
-                  <div class="h-14 border-b border-dotted border-slate-500 w-4/5 mx-auto"></div>
-                  <p class="font-extrabold text-slate-900 uppercase mt-1.5">${opts.guruKelas}</p>
-                  <p class="text-[11px] font-semibold text-slate-600">Guru Kelas ${opts.kelas}</p>
-                </div>
-
-                <div class="flex flex-col items-center justify-center">
-                  <div class="w-20 h-20 rounded-full border-2 border-royal-900/50 text-royal-900/60 flex flex-col items-center justify-center text-[8px] font-extrabold uppercase leading-tight -rotate-6">
-                    <span>KAFA</span>
-                    <span>SK SUNGAI SOI</span>
-                    <span>25150 KUANTAN</span>
-                  </div>
-                  <p class="text-[10px] font-bold text-slate-500 mt-1.5">Tarikh: ${dateStr}</p>
-                </div>
-
-                <div>
-                  <div class="h-14 border-b border-dotted border-slate-500 w-4/5 mx-auto"></div>
-                  <p class="font-extrabold text-royal-900 uppercase mt-1.5">${ketuaName}</p>
-                  <p class="text-[11px] font-semibold text-slate-600">Ketua Guru KAFA, SK Sungai Soi</p>
-                </div>
+            <div class="flex justify-end pt-8 pb-2">
+              <div class="text-center min-w-[210px] sm:min-w-[250px] text-xs sm:text-sm leading-tight">
+                <div class="h-14"></div>
+                <p contenteditable="true" class="cert-editable font-black text-slate-950 uppercase">${ketuaName}</p>
+                <p contenteditable="true" class="cert-editable font-extrabold text-slate-900 uppercase mt-0.5">${signerTitle}</p>
+                <p contenteditable="true" class="cert-editable font-bold text-slate-900 uppercase mt-0.5">${signerSchool}</p>
               </div>
             </div>
           </div>
@@ -13856,7 +13930,6 @@
         const clsStudents = studentsData.filter(s => (s.kelas || '').toUpperCase() === cls);
         if (clsStudents.length === 0) return;
 
-        // Susun mengikut jumlah markah & peratus untuk Kecemerlangan Murid
         const ranked = clsStudents
           .map(stu => ({ stu, perf: computeStudentPerformance(stu) }))
           .filter(x => x.perf.gradeCounts.TH < (x.perf.includedCount || KAFA_SUBJECTS.length))
@@ -13865,7 +13938,6 @@
             return b.perf.percentage - a.perf.percentage;
           });
 
-        // 1. Sijil Kecemerlangan Murid Mengikut Kelas
         if (certType === 'both' || certType === 'top3' || certType === 'top5' || certType === 'all-excellent') {
           let winners = [];
           if (certType === 'all-excellent') {
@@ -13875,25 +13947,21 @@
             winners = ranked.slice(0, limit);
           }
 
-          const rankLabels = ['TEMPAT PERTAMA', 'TEMPAT KEDUA', 'TEMPAT KETIGA', 'TEMPAT KEEMPAT', 'TEMPAT KELIMA'];
+          const rankLabels = ['PERTAMA', 'KEDUA', 'KETIGA', 'KEEMPAT', 'KELIMA'];
           winners.forEach((item, idx) => {
-            const posText = certType === 'all-excellent'
-              ? `PENCAPAIAN CEMERLANG (${item.perf.overallTier.tahap.toUpperCase()})`
-              : `${rankLabels[idx] || ('KEDUDUKAN #' + (idx + 1))} DALAM KELAS ${cls}`;
+            const awardText = certType === 'all-excellent'
+              ? 'CEMERLANG'
+              : (rankLabels[idx] || (`TEMPAT KE-${idx + 1}`));
             cards.push(buildCertificateCardHtml({
-              badgeTitle: 'SIJIL PENGIKTIRAFAN KECEMERLANGAN',
-              mainTitle: 'SIJIL KECEMERLANGAN MURID',
               studentName: item.stu.nama,
               icFormatted: formatMyKidDisplay(item.stu.mykid),
               kelas: cls,
-              guruKelas: item.stu.guruKelas || getClassTeacher(cls),
-              achievementLine: `Atas pencapaian cemerlang meraih <strong>${posText}</strong>`,
-              scoreLine: `Jumlah Markah: ${item.perf.totalMarks} / ${item.perf.maxMarks} (${item.perf.percentage.toFixed(2)}%) • Gred: ${item.perf.gradeSummaryStr}`
+              introLine: certType === 'all-excellent' ? 'telah berjaya mencapai tahap' : 'telah berjaya mendapat tempat',
+              awardText
             }));
           });
         }
 
-        // 2. Sijil Subjek Terbaik Mengikut Kelas
         if (certType === 'both' || certType === 'best-subject') {
           subjectsConfig.forEach((subj, subjIdx) => {
             if (!isSubjectActiveForClass(subj, cls)) return;
@@ -13915,18 +13983,13 @@
             });
 
             if (bestScore > 0 && bestList.length > 0) {
-              const pct = Math.round((bestScore / maxM) * 100);
-              const grd = getGradeFromScore(pct).grade;
               bestList.forEach(stu => {
                 cards.push(buildCertificateCardHtml({
-                  badgeTitle: 'ANUGERAH MATA PELAJARAN TERBAIK',
-                  mainTitle: 'SIJIL SUBJEK TERBAIK',
                   studentName: stu.nama,
                   icFormatted: formatMyKidDisplay(stu.mykid),
                   kelas: cls,
-                  guruKelas: stu.guruKelas || getClassTeacher(cls),
-                  achievementLine: `Sebagai <strong>Pelajar Terbaik Mata Pelajaran ${subj.name.toUpperCase()}</strong> bagi kelas <strong>${cls}</strong>`,
-                  scoreLine: `Markah Tertinggi: ${bestScore} / ${maxM} (${pct}%) • Gred ${grd}`
+                  introLine: 'telah berjaya mendapat',
+                  awardText: `SUBJEK TERBAIK (${subj.name.toUpperCase()})`
                 }));
               });
             }
