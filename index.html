@@ -453,11 +453,17 @@
             </div>
             <select
               id="parent-exam-select"
-              onchange="switchActiveExam(this.value)"
-              class="w-full px-3.5 py-3 text-sm sm:text-base font-bold text-royal-950 bg-royal-50/70 border-2 border-royal-200 rounded-xl focus:outline-none focus:border-royal-900 transition"
+              onchange="onParentExamChange(this.value)"
+              class="w-full px-3.5 py-3 text-sm sm:text-base font-bold text-royal-950 bg-royal-50/70 border-2 border-royal-200 rounded-xl focus:outline-none focus:border-royal-900 transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <!-- Dijana secara dinamik oleh JS -->
             </select>
+            <div id="parent-exam-hidden-notice" class="hidden mt-2.5 p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold leading-relaxed flex items-start gap-2">
+              <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
+              <span>Tiada keputusan peperiksaan dipamerkan buat masa ini. Sila semak semula selepas pengumuman rasmi pihak sekolah.</span>
+            </div>
           </div>
           <div>
             <label for="input-mykid" class="block text-sm font-bold text-royal-900 mb-1.5">
@@ -493,8 +499,9 @@
           </div>
 
           <button
+            id="btn-parent-search"
             type="submit"
-            class="w-full py-3.5 px-6 rounded-xl bg-royal-900 hover:bg-royal-800 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 border-b-4 border-royal-950"
+            class="w-full py-3.5 px-6 rounded-xl bg-royal-900 hover:bg-royal-800 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 border-b-4 border-royal-950 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <svg class="w-5 h-5 text-gold-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -9530,34 +9537,122 @@
       return ex ? ex.title : 'Peperiksaan Pertengahan Tahun 2026';
     }
 
+    function isExamPublished(ex) {
+      return ex ? ex.published !== false : false;
+    }
+
+    function getPublishedExamSessions() {
+      return Array.isArray(examSessions) ? examSessions.filter(ex => isExamPublished(ex)) : [];
+    }
+
+    function onParentExamChange(examId) {
+      const published = getPublishedExamSessions();
+      const chosen = published.find(ex => ex.id === examId);
+      if (!chosen) return;
+      const parentBadge = document.getElementById('parent-exam-count-badge');
+      if (parentBadge) {
+        const cnt = Array.isArray(chosen.students) ? chosen.students.length : 0;
+        parentBadge.textContent = `Jumlah Murid: ${cnt}`;
+      }
+      const slipBanner = document.getElementById('slip-portal-title');
+      if (slipBanner && typeof schoolInfo !== 'undefined') {
+        slipBanner.textContent = `${schoolInfo.portalTitle} • ${chosen.title.toUpperCase()}`;
+      }
+      if (typeof currentSelectedStudent !== 'undefined' && currentSelectedStudent) {
+        const ic = normalizeMyKid(currentSelectedStudent.mykid);
+        const match = (chosen.students || []).find(s => normalizeMyKid(s.mykid) === ic);
+        if (match && typeof displayStudentSlip === 'function') {
+          displayStudentSlip(match, chosen);
+        }
+      }
+    }
+
+    function toggleExamPublished(examId) {
+      const target = examSessions.find(ex => ex.id === examId);
+      if (!target) return;
+      const nextState = !isExamPublished(target);
+      target.published = nextState;
+      target.updatedAt = new Date().toISOString();
+      saveExamSessionsToStorage();
+      renderExamSessionsCards();
+      showToast(
+        nextState
+          ? `Peperiksaan "${target.title}" kini DIPAMERKAN kepada ibu bapa.`
+          : `Peperiksaan "${target.title}" kini DISEMBUNYIKAN daripada ibu bapa.`,
+        nextState ? 'success' : 'info'
+      );
+    }
+
     function populateExamSelectors() {
       const parentSel = document.getElementById('parent-exam-select');
       const teacherSel = document.getElementById('teacher-exam-select');
       const active = getActiveExamSession();
       const activeId = active ? active.id : '';
 
-      [parentSel, teacherSel].forEach(sel => {
-        if (!sel) return;
-        sel.innerHTML = '';
+      // Dropdown Guru: sentiasa memaparkan semua sesi peperiksaan
+      if (teacherSel) {
+        teacherSel.innerHTML = '';
         examSessions.forEach(ex => {
           const opt = document.createElement('option');
           opt.value = ex.id;
           const cnt = Array.isArray(ex.students) ? ex.students.length : 0;
-          opt.textContent = `${ex.title} — ${cnt} Murid`;
+          const visLabel = isExamPublished(ex) ? '' : ' [Disembunyikan]';
+          opt.textContent = `${ex.title} — ${cnt} Murid${visLabel}`;
           if (ex.id === activeId) opt.selected = true;
-          sel.appendChild(opt);
+          teacherSel.appendChild(opt);
         });
-      });
+      }
+
+      // Dropdown Ibu Bapa: HANYA memaparkan sesi yang dipamerkan (published !== false)
+      const publishedSessions = getPublishedExamSessions();
+      const noticeEl = document.getElementById('parent-exam-hidden-notice');
+      const inputIc = document.getElementById('input-mykid');
+      const btnSearch = document.getElementById('btn-parent-search');
+      const parentBadge = document.getElementById('parent-exam-count-badge');
+
+      if (parentSel) {
+        const prevSelected = parentSel.value;
+        parentSel.innerHTML = '';
+        if (publishedSessions.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'Tiada peperiksaan dipamerkan buat masa ini';
+          parentSel.appendChild(opt);
+          parentSel.disabled = true;
+          if (noticeEl) noticeEl.classList.remove('hidden');
+          if (inputIc) inputIc.disabled = true;
+          if (btnSearch) btnSearch.disabled = true;
+          if (parentBadge) parentBadge.textContent = 'Belum Dipamerkan';
+        } else {
+          parentSel.disabled = false;
+          if (noticeEl) noticeEl.classList.add('hidden');
+          if (inputIc) inputIc.disabled = false;
+          if (btnSearch) btnSearch.disabled = false;
+
+          const preferredId = publishedSessions.some(e => e.id === prevSelected)
+            ? prevSelected
+            : (publishedSessions.some(e => e.id === activeId) ? activeId : publishedSessions[0].id);
+
+          publishedSessions.forEach(ex => {
+            const opt = document.createElement('option');
+            opt.value = ex.id;
+            const cnt = Array.isArray(ex.students) ? ex.students.length : 0;
+            opt.textContent = `${ex.title} — ${cnt} Murid`;
+            if (ex.id === preferredId) opt.selected = true;
+            parentSel.appendChild(opt);
+          });
+
+          const chosenParentExam = publishedSessions.find(e => e.id === preferredId) || publishedSessions[0];
+          if (parentBadge && chosenParentExam) {
+            const cnt = Array.isArray(chosenParentExam.students) ? chosenParentExam.students.length : 0;
+            parentBadge.textContent = `Jumlah Murid: ${cnt}`;
+          }
+        }
+      }
 
       const slipBanner = document.getElementById('slip-portal-title');
       if (slipBanner && typeof schoolInfo !== 'undefined') {
         slipBanner.textContent = `${schoolInfo.portalTitle} • ${getActiveExamTitle().toUpperCase()}`;
-      }
-
-      const parentBadge = document.getElementById('parent-exam-count-badge');
-      if (parentBadge && active) {
-        const cnt = Array.isArray(active.students) ? active.students.length : 0;
-        parentBadge.textContent = `Jumlah Murid: ${cnt}`;
       }
 
       renderExamSessionsCards();
@@ -9577,21 +9672,28 @@
         const totalCnt = stus.length;
         const filledCnt = stus.filter(s => Array.isArray(s.marks) && s.marks.some(m => m !== 'TH' && m !== '' && m !== null && m !== undefined)).length;
         const isAct = ex.id === activeId;
-        const isPendingDel = pendingDeleteExamId === ex.id;
+        const isPub = isExamPublished(ex);
+        const pubBadge = isPub
+          ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9.5px] font-extrabold">Dipamerkan (Ibu Bapa)</span>'
+          : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-300 text-[9.5px] font-extrabold">Disembunyikan (Draf)</span>';
 
         return `
           <div class="p-2.5 rounded-xl border ${isAct ? 'border-royal-900 bg-royal-50/70 ring-1 ring-royal-900/20' : 'border-slate-200 bg-slate-50/70'} space-y-1.5">
             <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
+              <div class="min-w-0 space-y-0.5">
                 <p class="font-extrabold text-royal-900 text-xs truncate" title="${ex.title}">${ex.title}</p>
                 <p class="text-[11px] font-bold text-slate-600">Jumlah Murid: <span class="text-royal-950">${totalCnt}</span> • Ada Markah: <span class="text-emerald-700">${filledCnt}</span></p>
+                <div class="pt-0.5">${pubBadge}</div>
               </div>
               ${isAct
                 ? '<span class="px-2 py-0.5 rounded-full bg-royal-900 text-gold-400 text-[9.5px] font-extrabold shrink-0">AKTIF</span>'
                 : `<button type="button" onclick="switchActiveExam('${ex.id}')" class="px-2 py-0.5 rounded-lg bg-white border border-royal-300 hover:bg-royal-900 hover:text-white text-royal-900 text-[10px] font-extrabold shrink-0 transition">Pilih</button>`
               }
             </div>
-            <div class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-slate-200/80">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1.5 border-t border-slate-200/80">
+              <button type="button" onclick="toggleExamPublished('${ex.id}')" class="px-2 py-1.5 rounded-lg ${isPub ? 'bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-800' : 'bg-emerald-600 border border-emerald-700 hover:bg-emerald-700 text-white'} text-[10.5px] font-bold transition text-center">
+                ${isPub ? 'Sembunyi' : 'Pamer'}
+              </button>
               <button type="button" onclick="openImportForExam('${ex.id}')" class="px-2 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-gold-50 text-royal-900 text-[10.5px] font-bold transition text-center">
                 Import
               </button>
@@ -10289,8 +10391,14 @@
       let customLogo = '';
       let pahangLogo = '';
       let slipPrintCfg = null;
-      try { customLogo = localStorage.getItem(STORAGE_KEY_LOGO) || ''; } catch (e) {}
-      try { pahangLogo = localStorage.getItem(STORAGE_KEY_PAHANG_LOGO) || ''; } catch (e) {}
+      try {
+        const l1 = localStorage.getItem(STORAGE_KEY_LOGO) || '';
+        customLogo = l1.length <= 250000 ? l1 : '';
+      } catch (e) {}
+      try {
+        const l2 = localStorage.getItem(STORAGE_KEY_PAHANG_LOGO) || '';
+        pahangLogo = l2.length <= 250000 ? l2 : '';
+      } catch (e) {}
       try {
         const rawCfg = localStorage.getItem(STORAGE_KEY_SLIP_PRINT_CFG);
         if (rawCfg) slipPrintCfg = JSON.parse(rawCfg);
@@ -10557,7 +10665,7 @@
           const chk = await fetch(`${url}${sep}action=status&t=${Date.now()}`, { method: 'GET', cache: 'no-store' });
           if (chk.ok) {
             const st = await chk.json().catch(() => null);
-            if (st && st.lastError) {
+            if (st && st.lastError && !/e\.postData kosong/i.test(st.lastError)) {
               throw new Error(st.lastError);
             }
           }
@@ -11311,9 +11419,35 @@
         return;
       }
 
-      const found = studentByMyKidMap.get(query) || studentsData.find(s => String(s.mykid).replace(/[^0-9]/g, '') === query);
+      const publishedSessions = getPublishedExamSessions();
+      if (publishedSessions.length === 0) {
+        showToast('Tiada keputusan peperiksaan dipamerkan buat masa ini.', 'warning');
+        return;
+      }
+      const parentSelId = document.getElementById('parent-exam-select')?.value || '';
+      const targetExam = publishedSessions.find(ex => ex.id === parentSelId) || publishedSessions[0];
+      if (!targetExam || !isExamPublished(targetExam)) {
+        showToast('Keputusan peperiksaan ini belum dipamerkan untuk semakan ibu bapa.', 'warning');
+        return;
+      }
+
+      // Pastikan carian ibu bapa menggunakan data daripada sesi peperiksaan yang dipamerkan sahaja
+      const examStudents = Array.isArray(targetExam.students) ? targetExam.students : [];
+      const found = examStudents.find(s => String(s.mykid || '').replace(/[^0-9]/g, '') === query);
       if (!found) {
-        showToast(`Tiada rekod murid ditemui bagi No. Kad Pengenalan "${query}". Sila semak semula nombor kad pengenalan murid.`, 'error');
+        showToast(`Tiada rekod murid ditemui bagi No. Kad Pengenalan "${query}" dalam ${targetExam.title}.`, 'error');
+        return;
+      }
+
+      // Jika sesi aktif berbeza daripada sesi dipamerkan yang dipilih ibu bapa, tukar konteks slip sementara
+      if (targetExam.id !== activeExamId) {
+        activeExamId = targetExam.id;
+        studentsData = targetExam.students;
+        syncStudentsClassTeachers();
+        sortStudentsData();
+        populateExamSelectors();
+        const freshFound = studentByMyKidMap.get(query) || studentsData.find(s => String(s.mykid || '').replace(/[^0-9]/g, '') === query) || found;
+        displayStudentSlip(freshFound);
         return;
       }
 
