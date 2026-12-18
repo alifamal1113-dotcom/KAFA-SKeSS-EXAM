@@ -9843,8 +9843,13 @@
 
     function saveExamSessionsToStorage() {
       try {
+        const active = getActiveExamSession();
         localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(examSessions));
         localStorage.setItem(STORAGE_KEY_ACTIVE_EXAM, activeExamId);
+        if (active && Array.isArray(active.students)) {
+          localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(active.students));
+        }
+        markLocalStateSaved();
       } catch (e) {
         console.warn('Gagal menyimpan sesi peperiksaan ke localStorage:', e);
       }
@@ -9852,7 +9857,25 @@
       if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
     }
 
+    const STORAGE_KEY_LAST_LOCAL_SAVE_MS = 'kafa_skss_last_local_save_ms_v1';
     const MIDYEAR_2026_SEED_KEY = 'kafa_skss_midyear_2026_seed_v1';
+
+    function getLastLocalSaveMs() {
+      try {
+        return Number(localStorage.getItem(STORAGE_KEY_LAST_LOCAL_SAVE_MS) || 0) || 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function markLocalStateSaved(ms) {
+      const t = (typeof ms === 'number' && ms > 0) ? ms : Date.now();
+      window.__lastLocalSaveAt = t;
+      try {
+        localStorage.setItem(STORAGE_KEY_LAST_LOCAL_SAVE_MS, String(t));
+      } catch (e) {}
+      return t;
+    }
 
     function applyMidyear2026SeedIfNeeded(options) {
       const skipCloudSync = options && options.skipCloudSync;
@@ -10285,7 +10308,7 @@
       };
     }
 
-    function applyDownloadedCloudState(state, updatedAt) {
+    function applyDownloadedCloudState(state, updatedAt, updatedAtMs) {
       if (!state || typeof state !== 'object') return false;
       window.__isApplyingCloudState = true;
       let shouldPushMidyearSeed = false;
@@ -10348,6 +10371,9 @@
         if (typeof currentSelectedStudent !== 'undefined' && currentSelectedStudent && typeof displayStudentSlip === 'function') {
           const updatedStu = studentsData.find(s => normalizeMyKid(s.mykid) === normalizeMyKid(currentSelectedStudent.mykid));
           if (updatedStu) displayStudentSlip(updatedStu);
+        }
+        if (typeof updatedAtMs === 'number' && updatedAtMs > 0) {
+          markLocalStateSaved(updatedAtMs);
         }
         updateCloudStatusBadge(updatedAt ? `Disegerak (${updatedAt})` : 'Disegerak Awan', 'ok');
         return true;
@@ -10416,7 +10442,15 @@
         }
 
         if (data && data.status === 'ok' && data.state) {
-          applyDownloadedCloudState(data.state, data.updatedAt || '');
+          const cloudMs = Number(data.updatedAtMs || 0) || 0;
+          const localMs = getLastLocalSaveMs();
+          if (localMs > 0 && cloudMs > 0 && localMs > cloudMs + 2000) {
+            updateCloudStatusBadge('Menyegerak Perubahan Tempatan...', 'syncing');
+            scheduleCloudAutoSync();
+            if (!silent) showToast('Perubahan tempatan lebih baharu dikesan — sedang disegerak ke awan.', 'info');
+            return true;
+          }
+          applyDownloadedCloudState(data.state, data.updatedAt || '', cloudMs);
           if (!silent) showToast('Data terkini berjaya dimuat turun daripada pelayan awan!', 'success');
           return true;
         }
@@ -10437,7 +10471,7 @@
       if (window.__isApplyingCloudState) return;
       const url = getConfiguredCloudUrl();
       if (!url || !url.startsWith('https://script.google.com/')) return;
-      window.__lastLocalSaveAt = Date.now();
+      markLocalStateSaved();
       clearTimeout(cloudAutoSyncTimer);
       updateCloudStatusBadge('Menyimpan ke Awan...', 'syncing');
       cloudAutoSyncTimer = setTimeout(() => {
@@ -10491,6 +10525,7 @@
         if (!silent) showToast('Sedang menyimpan & menyegerak semua rekod ke Google Sheet...', 'info');
         const payloadStr = JSON.stringify({
           action: 'sync_all_exams',
+          clientUpdatedAtMs: getLastLocalSaveMs() || Date.now(),
           schoolInfo,
           subjects: subjectsConfig.map(s => s.name),
           examSessions: examsPayload,
@@ -10914,6 +10949,7 @@
         localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(examSessions));
         localStorage.setItem(STORAGE_KEY_ACTIVE_EXAM, activeExamId);
         localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(studentsData));
+        markLocalStateSaved();
       } catch (e) {
         try {
           localStorage.removeItem(STORAGE_KEY_STUDENTS);
