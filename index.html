@@ -864,7 +864,10 @@
                 class="flex-1 min-w-0 w-full px-2.5 py-1.5 rounded-lg bg-royal-900 text-white border border-gold-500/50 text-xs font-bold truncate focus:outline-none focus:border-gold-400"
               ></select>
             </div>
-            <div class="grid grid-cols-2 gap-1.5 w-full sm:w-auto shrink-0">
+            <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto shrink-0">
+              <button type="button" id="cloud-sync-status-bar" onclick="loadCloudStateFromServer(false)" title="Klik untuk muat turun data terkini daripada Google Sheet" class="px-2.5 py-1 rounded-full bg-white/15 border border-white/30 text-white text-[10.5px] font-extrabold transition hover:bg-white/25 whitespace-nowrap">
+                Menyambung Awan...
+              </button>
               <button type="button" onclick="manualSaveCurrentExam()" class="px-3 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-royal-950 text-[11px] font-extrabold shadow-sm transition text-center whitespace-nowrap">
                 Simpan Rekod
               </button>
@@ -9495,6 +9498,15 @@
             loadCloudStateFromServer(true);
           }
         });
+        // Semakan automatik setiap 30 saat supaya kemas kini dari peranti lain muncul tanpa muat semula manual
+        if (!window.__cloudPollTimer) {
+          window.__cloudPollTimer = setInterval(() => {
+            const sinceSave = Date.now() - (window.__lastLocalSaveAt || 0);
+            if (!document.hidden && !window.__cloudSyncInFlight && !cloudAutoSyncTimer && !window.__isApplyingCloudState && sinceSave > 8000) {
+              loadCloudStateFromServer(true);
+            }
+          }, 30000);
+        }
       }
       renderSchoolLogos();
       populateClassDropdowns();
@@ -10320,16 +10332,28 @@
     }
 
     function updateCloudStatusBadge(label, tone = 'neutral') {
-      const el = document.getElementById('cloud-sync-status');
-      if (!el) return;
-      el.textContent = label;
       const clsMap = {
         ok: 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900',
         syncing: 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900',
         error: 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 border border-rose-300 text-rose-900',
         neutral: 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-emerald-800'
       };
-      el.className = clsMap[tone] || clsMap.neutral;
+      const barClsMap = {
+        ok: 'px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/70 text-emerald-100 text-[10.5px] font-extrabold transition hover:bg-emerald-500/30 whitespace-nowrap',
+        syncing: 'px-2.5 py-1 rounded-full bg-amber-500/25 border border-amber-300/80 text-amber-100 text-[10.5px] font-extrabold transition hover:bg-amber-500/35 whitespace-nowrap',
+        error: 'px-2.5 py-1 rounded-full bg-rose-500/30 border border-rose-300 text-rose-100 text-[10.5px] font-extrabold transition hover:bg-rose-500/40 whitespace-nowrap',
+        neutral: 'px-2.5 py-1 rounded-full bg-white/15 border border-white/30 text-white text-[10.5px] font-extrabold transition hover:bg-white/25 whitespace-nowrap'
+      };
+      const el = document.getElementById('cloud-sync-status');
+      if (el) {
+        el.textContent = label;
+        el.className = clsMap[tone] || clsMap.neutral;
+      }
+      const barEl = document.getElementById('cloud-sync-status-bar');
+      if (barEl) {
+        barEl.textContent = label;
+        barEl.className = barClsMap[tone] || barClsMap.neutral;
+      }
     }
 
     function loadGSheetUrlFromStorage() {
@@ -10610,6 +10634,10 @@
             updateCloudStatusBadge('Menyegerak Perubahan Tempatan...', 'syncing');
             scheduleCloudAutoSync();
             if (!silent) showToast('Perubahan tempatan lebih baharu dikesan — sedang disegerak ke awan.', 'info');
+            return true;
+          }
+          if (silent && localMs > 0 && cloudMs > 0 && Math.abs(cloudMs - localMs) <= 1000) {
+            updateCloudStatusBadge(data.updatedAt ? `Disegerak (${data.updatedAt})` : 'Disegerak Awan', 'ok');
             return true;
           }
           applyDownloadedCloudState(data.state, data.updatedAt || '', cloudMs);
