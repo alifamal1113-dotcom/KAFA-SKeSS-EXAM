@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B2C6B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="robots" content="noindex, nofollow" />
   <title>SEMAKAN KEPUTUSAN PEPERIKSAAN KAFA SKeSS</title>
 
@@ -61,6 +65,8 @@
     /* Corak Geometri Islam Halus untuk Latar Belakang Rasmi */
     .islamic-pattern {
       background-color: #0B2C6B;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
       background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23D4AF37' stroke-width='0.8' stroke-opacity='0.16'%3E%3Cpolygon points='30,2 38,22 58,30 38,38 30,58 22,38 2,30 22,22'/%3E%3Crect x='11' y='11' width='38' height='38' transform='rotate(45 30 30)'/%3E%3Ccircle cx='30' cy='30' r='8'/%3E%3C/g%3E%3C/svg%3E");
     }
 
@@ -339,6 +345,13 @@
         break-after: auto !important;
       }
 
+    }
+  
+    /* Penambahbaikan SPA iOS, Android & Komputer */
+    html, body { max-width: 100%; overflow-x: hidden; scroll-behavior: smooth; }
+    button, select, input { touch-action: manipulation; }
+    @supports (padding: max(0px)) {
+      body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
     }
   </style>
   <style id="dynamic-slip-print-style">
@@ -919,16 +932,22 @@
                 <label class="block font-bold text-slate-700 mb-1">Data Awal Murid</label>
                 <select id="new-exam-seed" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg font-semibold text-xs bg-white">
                   <option value="copy_roster">Salin Senarai Nama &amp; Kelas (Markah TH)</option>
+                  <option value="copy_year5_roster">Salin Nama Pelajar Tahun 5 Sahaja (Markah TH)</option>
                   <option value="empty">Mula Kosong (0 Murid)</option>
                   <option value="copy_all">Salin Semua Nama &amp; Markah Semasa</option>
                 </select>
               </div>
             </div>
-            <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
-              <button type="button" onclick="toggleNewExamPanel(false)" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Batal</button>
-              <button type="button" onclick="handleCreateNewExamSession()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs shadow transition">
-                Cipta &amp; Simpan Rekod Exam
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+              <button type="button" onclick="createQuickUpkkYear5Exam()" class="px-3.5 py-2 rounded-lg bg-royal-900 hover:bg-royal-800 text-gold-400 font-extrabold text-xs shadow transition">
+                + Percubaan UPKK (Tahun 5 Sahaja)
               </button>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="toggleNewExamPanel(false)" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Batal</button>
+                <button type="button" onclick="handleCreateNewExamSession()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs shadow transition">
+                  Cipta &amp; Simpan Rekod Exam
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1688,6 +1707,20 @@
 
               <!-- Borang Tambah Subjek Baharu -->
               <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-emerald-200/80">
+                  <div>
+                    <p class="font-extrabold text-royal-900 text-xs">Pratetap Pantas: Percubaan UPKK</p>
+                    <p class="text-[10.5px] font-semibold text-slate-600">Tambah automatik <strong>PCHI</strong> &amp; <strong>Amali Solat</strong> dan tetapkan <strong>Al-Quran</strong>, <strong>PCHI</strong> &amp; <strong>Amali Solat</strong> sebagai subjek tambahan (pilihan).</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="activateUpkk9SubjectsPreset()" class="px-2.5 py-1.5 rounded-lg bg-royal-900 hover:bg-royal-800 text-gold-400 font-extrabold text-[11px] shadow-sm transition">
+                      Aktifkan Percubaan UPKK
+                    </button>
+                    <button type="button" onclick="resetTo7CoreSubjects()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-[11px] transition">
+                      Pulih Subjek Asal
+                    </button>
+                  </div>
+                </div>
                 <p class="font-extrabold text-emerald-900 text-xs">+ Tambah Subjek Baharu (Contoh: PCHI, Amali Solat)</p>
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
                   <input type="text" id="new-subj-name" placeholder="Nama Subjek (cth: PCHI)" class="sm:col-span-4 px-2.5 py-2 border border-slate-300 rounded-lg font-semibold text-xs bg-white" />
@@ -10185,6 +10218,21 @@
       const wrap = document.getElementById('new-exam-custom-wrap');
       if (!typeSel || !wrap) return;
       wrap.classList.toggle('hidden', typeSel.value !== 'Lain-lain');
+      const seedSel = document.getElementById('new-exam-seed');
+      if (seedSel && typeSel.value === 'Percubaan UPKK') {
+        seedSel.value = 'copy_year5_roster';
+      }
+    }
+
+    function createQuickUpkkYear5Exam() {
+      const typeSel = document.getElementById('new-exam-type');
+      const seedSel = document.getElementById('new-exam-seed');
+      if (typeSel) typeSel.value = 'Percubaan UPKK';
+      if (seedSel) seedSel.value = 'copy_year5_roster';
+      handleCreateNewExamSession();
+      if (typeof switchTeacherTab === 'function') {
+        switchTeacherTab('manage');
+      }
     }
 
     function handleCreateNewExamSession() {
@@ -10210,6 +10258,17 @@
           guruKelas: s.guruKelas,
           marks: subjectsConfig.map(() => 'TH')
         }));
+      } else if (seedMode === 'copy_year5_roster') {
+        const y5List = studentsData.filter(s => /^5\s/.test(String(s.kelas || '').trim()) || (typeof getStudentYearNum === 'function' && getStudentYearNum(s) === 5));
+        newStudents = y5List.map((s, idx) => ({
+          id: `UPKK5_${Date.now()}_${idx}`,
+          nama: s.nama,
+          mykid: s.mykid,
+          kelas: s.kelas,
+          guruKelas: s.guruKelas,
+          noTel: s.noTel || '',
+          marks: subjectsConfig.map(() => 'TH')
+        }));
       } else if (seedMode === 'copy_all') {
         newStudents = JSON.parse(JSON.stringify(studentsData));
       }
@@ -10223,6 +10282,15 @@
         students: newStudents
       };
 
+      // Jika memilih Percubaan UPKK, pastikan PCHI & Amali Solat tersedia dan Al-Quran turut sebagai subjek tambahan
+      if (/upkk/i.test(examType)) {
+        ensureUpkkExtraSubjects(true);
+        newExam.students.forEach(st => {
+          if (!Array.isArray(st.marks)) st.marks = [];
+          while (st.marks.length < subjectsConfig.length) st.marks.push('TH');
+        });
+      }
+
       examSessions.push(newExam);
       activeExamId = newExam.id;
       studentsData = newExam.students;
@@ -10233,7 +10301,8 @@
       if (typeof renderTeacherDashboard === 'function') renderTeacherDashboard();
       if (typeof renderManageStudentList === 'function') renderManageStudentList();
       toggleNewExamPanel(false);
-      showToast(`Rekod peperiksaan baharu "${title}" berjaya dicipta & disimpan (${newStudents.length} murid)! Rekod lama kekal selamat.`, 'success');
+      const yr5Note = seedMode === 'copy_year5_roster' ? ' (Tahun 5 sahaja — sedia disunting di Senarai Rekod)' : '';
+      showToast(`Rekod peperiksaan baharu "${title}" berjaya dicipta & disimpan (${newStudents.length} murid)${yr5Note}! Rekod lama kekal selamat.`, 'success');
     }
 
     async function manualSaveCurrentExam() {
@@ -10820,6 +10889,77 @@
       const y45El = document.getElementById('calc-mode-y45');
       if (y13El) y13El.value = calcSettings.y13Mode || 'standard_100';
       if (y45El) y45El.value = calcSettings.y45Mode || 'standard_100';
+    }
+
+    function ensureUpkkExtraSubjects(silent = false) {
+      let added = [];
+      const hasPchi = subjectsConfig.some(s => String(s.name || '').trim().toUpperCase() === 'PCHI' || String(s.short || '').trim().toUpperCase() === 'PCHI');
+      if (!hasPchi) {
+        subjectsConfig.push({
+          id: 'subj_upkk_pchi',
+          name: 'PCHI',
+          short: 'PCHI',
+          maxStd: 100,
+          maxY45: 100,
+          includeInTotal: false,
+          isCore: false,
+          targetYears: [1, 2, 3, 4, 5]
+        });
+        added.push('PCHI');
+      }
+      const hasSolat = subjectsConfig.some(s => /AMALI\s*SOLAT/i.test(String(s.name || '')) || String(s.short || '').trim().toUpperCase() === 'SOL');
+      if (!hasSolat) {
+        subjectsConfig.push({
+          id: 'subj_upkk_solat',
+          name: 'Amali Solat',
+          short: 'SOL',
+          maxStd: 100,
+          maxY45: 100,
+          includeInTotal: false,
+          isCore: false,
+          targetYears: [1, 2, 3, 4, 5]
+        });
+        added.push('Amali Solat');
+      }
+      // Pastikan Al-Quran, PCHI & Amali Solat dijadikan subjek tambahan (tidak dikira dalam Jumlah & Peratus)
+      subjectsConfig.forEach(s => {
+        const nm = String(s.name || '').toUpperCase();
+        if (nm === 'PCHI' || /AMALI\s*SOLAT/.test(nm) || /AL-?QURAN/.test(nm)) {
+          s.includeInTotal = false;
+        }
+      });
+      if (added.length > 0) {
+        if (Array.isArray(examSessions)) {
+          examSessions.forEach(ex => {
+            if (Array.isArray(ex.students)) {
+              ex.students.forEach(st => {
+                if (!Array.isArray(st.marks)) st.marks = [];
+                while (st.marks.length < subjectsConfig.length) st.marks.push('TH');
+              });
+            }
+          });
+        }
+        saveSubjectsAndCalcToStorage();
+        if (typeof saveStudentsToStorage === 'function') saveStudentsToStorage();
+        if (!silent) {
+          showToast(`Mod Percubaan UPKK diaktifkan: ${added.join(' & ')} ditambah; Al-Quran, PCHI & Amali Solat ditetapkan sebagai subjek tambahan.`, 'success');
+        }
+      } else if (!silent) {
+        saveSubjectsAndCalcToStorage();
+        showToast('Mod Percubaan UPKK sudah aktif (Al-Quran, PCHI & Amali Solat sebagai subjek tambahan).', 'info');
+      }
+      return added.length > 0;
+    }
+
+    function activateUpkk9SubjectsPreset() {
+      ensureUpkkExtraSubjects(false);
+    }
+
+    function resetTo7CoreSubjects() {
+      subjectsConfig = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS_CONFIG));
+      saveSubjectsAndCalcToStorage();
+      if (typeof saveStudentsToStorage === 'function') saveStudentsToStorage();
+      showToast('Senarai subjek dipulihkan kepada tetapan asal.', 'info');
     }
 
     function saveSubjectsAndCalcToStorage() {
@@ -11596,12 +11736,14 @@
       const tbody = document.getElementById('slip-subjects-body');
       tbody.innerHTML = '';
 
-      perf.evaluated.forEach((item, idx) => {
+      const slipDisplaySubjects = perf.evaluated.filter(item => item.includeInTotal !== false);
+      const rowsToRender = slipDisplaySubjects.length > 0 ? slipDisplaySubjects : perf.evaluated;
+      rowsToRender.forEach((item, idx) => {
         const rowBg = idx % 2 === 1 ? 'bg-slate-50/90' : 'bg-white';
         const tr = document.createElement('tr');
         tr.className = `${rowBg} border border-slate-300`;
         tr.innerHTML = `
-          <td class="py-1 px-1 sm:py-1.5 sm:px-2 text-center font-bold text-slate-600 border-r border-slate-300">${item.bil}</td>
+          <td class="py-1 px-1 sm:py-1.5 sm:px-2 text-center font-bold text-slate-600 border-r border-slate-300">${idx + 1}</td>
           <td class="py-1 px-1.5 sm:py-1.5 sm:px-3 font-bold text-slate-900 border-r border-slate-300">${item.subject}</td>
           <td class="py-1 px-1 sm:py-1.5 sm:px-2 text-center font-extrabold text-royal-950 border-r border-slate-300">${item.displayMark}</td>
           <td class="py-1 px-1 sm:py-1.5 sm:px-2 text-center font-black text-royal-900 border-r border-slate-300">${item.grade}</td>
@@ -12117,7 +12259,9 @@
         ctx.stroke();
 
         // Kira ruang menegak supaya kandungan seimbang dan tidak tinggalkan ruang kosong besar di tengah
-        const subjCount = Math.max(1, perf.evaluated.length);
+        const pdfVisibleSubjects = perf.evaluated.filter(item => item.includeInTotal !== false);
+        const pdfSubjectsList = pdfVisibleSubjects.length > 0 ? pdfVisibleSubjects : perf.evaluated;
+        const subjCount = Math.max(1, pdfSubjectsList.length);
         const headerH = isLand ? 128 : (cfg.showJawiAddr ? 168 : 114);
         const metaH = isLand ? 96 : 146;
         const thH = isLand ? 36 : 44;
@@ -12247,7 +12391,7 @@
           ctx.fillText('TAHAP', (colX[4] + colX[5]) / 2, y + thH * 0.64);
           y += thH;
 
-          perf.evaluated.forEach((item, idx) => {
+          pdfSubjectsList.forEach((item, idx) => {
             ctx.fillStyle = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
             ctx.fillRect(innerX, y, innerW, rowH);
             ctx.strokeStyle = '#E2E8F0';
@@ -13873,7 +14017,9 @@
       const ulasanJawi = student.customUlasanJawi || perf.overallTier.ulasanJawi;
       const ulasanRumi = student.customUlasanRumi || perf.overallTier.ulasanRumi;
 
-      const subjectRows = perf.evaluated.map((item, idx) => `
+      const bulkVisibleSubjects = perf.evaluated.filter(item => item.includeInTotal !== false);
+      const bulkSubjectsList = bulkVisibleSubjects.length > 0 ? bulkVisibleSubjects : perf.evaluated;
+      const subjectRows = bulkSubjectsList.map((item, idx) => `
         <tr class="${idx % 2 === 1 ? 'bg-slate-50/90' : 'bg-white'} border border-slate-300">
           <td class="py-1 px-1.5 text-center font-bold text-slate-600 border-r border-slate-300">${item.bil}</td>
           <td class="py-1 px-2 font-bold text-slate-900 border-r border-slate-300">${item.subject}</td>
