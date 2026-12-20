@@ -13336,6 +13336,38 @@
       const defaultClass = (document.getElementById('import-default-class')?.value || '1 SYAFIE').toUpperCase().trim();
       const defaultGuru = (document.getElementById('import-default-guru')?.value || '').toUpperCase().trim();
       const parsedStudents = [];
+      const skippedNoIc = [];
+      let autoMatchedIcCount = 0;
+
+      const normNameKey = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+      const findStudentByNameAndClassForImport = (targetNama, targetKelas) => {
+        const nk = normNameKey(targetNama);
+        const tk = String(targetKelas || '').toUpperCase().trim();
+        if (!nk) return null;
+        // 1. Cari tepat nama + kelas dalam exam aktif
+        let m = studentsData.find(s => normNameKey(s.nama) === nk && String(s.kelas || '').toUpperCase().trim() === tk && normalizeMyKid(s.mykid));
+        if (m) return m;
+        // 2. Cari tepat nama sahaja dalam exam aktif
+        m = studentsData.find(s => normNameKey(s.nama) === nk && normalizeMyKid(s.mykid));
+        if (m) return m;
+        // 3. Cari dalam semua sesi peperiksaan sedia ada
+        if (Array.isArray(examSessions)) {
+          for (const ex of examSessions) {
+            if (!ex || !Array.isArray(ex.students)) continue;
+            m = ex.students.find(s => normNameKey(s.nama) === nk && normalizeMyKid(s.mykid));
+            if (m) return m;
+          }
+        }
+        // 4. Cari dalam data asal SK Sungai Soi (DEFAULT_EXAM_SESSIONS / DEFAULT_STUDENTS)
+        if (Array.isArray(DEFAULT_EXAM_SESSIONS)) {
+          for (const ex of DEFAULT_EXAM_SESSIONS) {
+            if (!ex || !Array.isArray(ex.students)) continue;
+            m = ex.students.find(s => normNameKey(s.nama) === nk && normalizeMyKid(s.mykid));
+            if (m) return m;
+          }
+        }
+        return null;
+      };
 
       const parseMarkVal = (raw) => {
         const v = String(raw || '').trim().toUpperCase();
@@ -13386,10 +13418,8 @@
           if (/^\d+$/.test(cols[0].trim()) && cols.length >= 10) {
             offset = 1;
           }
-          const nama = (cols[offset] || '').toUpperCase().trim();
-          let rawIc = (cols[offset + 1] || '').replace(/[-\s]/g, '').replace(/[^0-9]/g, '');
-          if (rawIc.length === 11) rawIc = '0' + rawIc;
-          if (!nama || !rawIc) return;
+          const nama = (cols[offset] || '').toUpperCase().replace(/\s+/g, ' ').trim();
+          if (!nama) return;
 
           // Jika hanya 9 lajur selepas offset (tiada lajur Kelas), guna Kelas Lalai
           const col2 = (cols[offset + 2] || '').trim().toUpperCase();
@@ -13397,12 +13427,40 @@
           const kelas = hasClassCol ? (col2 || defaultClass) : defaultClass;
           const markStart = hasClassCol ? (offset + 3) : (offset + 2);
 
-          const marks = [];
-          for (let m = 0; m < 7; m++) {
-            marks.push(parseMarkVal(cols[markStart + m]));
+          let rawIc = (cols[offset + 1] || '').replace(/[-\s]/g, '').replace(/[^0-9]/g, '');
+          if (rawIc.length === 11) rawIc = '0' + rawIc;
+          let autoMatched = false;
+          if (!rawIc) {
+            const matchedStu = findStudentByNameAndClassForImport(nama, kelas);
+            if (matchedStu && matchedStu.mykid) {
+              rawIc = normalizeMyKid(matchedStu.mykid);
+              autoMatched = true;
+            }
           }
-          const guruKelas = (cols[markStart + 7] || defaultGuru || `GURU KELAS ${kelas}`).toUpperCase().trim();
-          const rawTel = (cols[markStart + 8] || '').trim();
+          if (!rawIc) {
+            skippedNoIc.push(nama);
+            return;
+          }
+          if (autoMatched) autoMatchedIcCount++;
+
+          // Sokong 7, 8 atau 9 subjek secara dinamik (berhenti sebelum lajur nama guru kelas)
+          const totalSubjects = Math.max(7, Array.isArray(subjectsConfig) ? subjectsConfig.length : 7);
+          const marks = [];
+          let guruColIdx = markStart + 7;
+          for (let m = 0; m < totalSubjects; m++) {
+            const cellVal = cols[markStart + m];
+            const cellStr = String(cellVal || '').trim();
+            // Jika sudah sampai lajur nama guru (mengandungi huruf bukan TH/X), berhenti baca markah
+            if (cellStr && !/^(\d+(\.\d+)?|TH|X|-)$/i.test(cellStr)) {
+              guruColIdx = markStart + m;
+              while (marks.length < totalSubjects) marks.push('TH');
+              break;
+            }
+            marks.push(parseMarkVal(cellVal));
+            guruColIdx = markStart + m + 1;
+          }
+          const guruKelas = (cols[guruColIdx] || defaultGuru || `GURU KELAS ${kelas}`).toUpperCase().trim();
+          const rawTel = (cols[guruColIdx + 1] || '').trim();
 
           parsedStudents.push({
             id: `IMP_${Date.now()}_${idx}`,
@@ -13417,7 +13475,8 @@
       });
 
       if (parsedStudents.length === 0) {
-        showToast('Format data tidak dapat dibaca. Pastikan baris mengandungi Nama, No. Kad Pengenalan dan markah 7 subjek.', 'error');
+        const extra = skippedNoIc.length > 0 ? ` (${skippedNoIc.length} baris tiada No. KP dan nama tidak ditemui dalam rekod sistem.)` : '';
+        showToast('Tiada baris dapat diimport.' + extra + ' Pastikan nama murid sepadan atau isi No. Kad Pengenalan.', 'error');
         return;
       }
 
