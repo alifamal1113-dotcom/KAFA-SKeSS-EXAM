@@ -1670,22 +1670,28 @@
                 </button>
               </div>
 
+              <!-- Penanda Sesi Peperiksaan Aktif (Tetapan Asing Mengikut Jenis Peperiksaan) -->
+              <div id="calc-active-exam-banner" class="p-2.5 rounded-xl bg-gold-50 border border-gold-400 text-royal-950 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2">
+                <span id="calc-active-exam-label">Tetapan Khusus bagi: Peperiksaan Aktif</span>
+                <span id="calc-active-exam-scope" class="px-2 py-0.5 rounded-full bg-royal-900 text-gold-400 text-[10px] font-extrabold">Semua Tahun</span>
+              </div>
+
               <!-- Pilihan Jenis Pengiraan Mengikut Tahap -->
               <div class="p-3 rounded-xl bg-royal-50 border border-royal-200 space-y-2.5">
                 <p class="font-extrabold text-royal-900 text-xs">1. Pilihan Jenis Pengiraan Markah</p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
+                <div id="calc-mode-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div id="calc-mode-y13-wrap">
                     <label for="calc-mode-y13" class="block font-bold text-slate-700 mb-1">Tahun 1, 2 &amp; 3</label>
                     <select id="calc-mode-y13" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg font-semibold text-xs bg-white">
                       <option value="standard_100">Standard (Markah Penuh 100 Setiap Subjek)</option>
                       <option value="custom_raw">Skala Mengikut Markah Penuh Subjek</option>
                     </select>
                   </div>
-                  <div>
-                    <label for="calc-mode-y45" class="block font-bold text-royal-900 mb-1">Tahun 4 &amp; 5 (Darjah 4 &amp; 5)</label>
+                  <div id="calc-mode-y45-wrap">
+                    <label id="calc-mode-y45-label" for="calc-mode-y45" class="block font-bold text-royal-900 mb-1">Tahun 4 &amp; 5 (Darjah 4 &amp; 5)</label>
                     <select id="calc-mode-y45" class="w-full px-2.5 py-2 border border-royal-300 rounded-lg font-bold text-xs bg-white text-royal-950">
                       <option value="standard_100">Standard (Markah Penuh 100 Setiap Subjek)</option>
-                      <option value="upkk_7_subjek">Pengiraan 7 Subjek Tahun 4 &amp; 5 (Al-Quran /80, 6 Subjek /70 &rarr; %)</option>
+                      <option value="upkk_7_subjek">Pengiraan Berwajaran (Al-Quran /80, 6 Subjek /70 &rarr; %)</option>
                     </select>
                   </div>
                 </div>
@@ -1731,7 +1737,7 @@
                     + Tambah
                   </button>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                <div id="new-subj-years-wrap" class="flex flex-wrap items-center gap-2 pt-0.5">
                   <span class="text-[11px] font-extrabold text-emerald-900">Tahun Terpakai:</span>
                   <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-emerald-300 text-[11px] font-bold text-slate-800 cursor-pointer">
                     <input type="checkbox" class="new-subj-year-cb rounded border-slate-300 text-emerald-700" value="1" checked />
@@ -9536,6 +9542,7 @@
       loadSchoolInfoFromStorage();
       loadClassTeachersFromStorage();
       loadStudentsFromStorage();
+      if (typeof syncActiveExamConfigToGlobals === 'function') syncActiveExamConfigToGlobals();
       applySchoolInfoToUI();
       if (typeof loadCloudStateFromServer === 'function') {
         loadCloudStateFromServer(true);
@@ -10182,17 +10189,27 @@
     function switchActiveExam(examId) {
       const target = examSessions.find(ex => ex.id === examId);
       if (!target) return;
-      // Pastikan perubahan exam semasa disimpan dahulu
+      // Pastikan perubahan exam semasa (termasuk subjek & tetapan pengiraan) disimpan dahulu
       const prev = getActiveExamSession();
-      if (prev) prev.students = studentsData;
+      if (prev) {
+        prev.students = studentsData;
+        prev.subjectsConfig = JSON.parse(JSON.stringify(subjectsConfig));
+        prev.calcSettings = { ...calcSettings };
+      }
 
       activeExamId = target.id;
       studentsData = Array.isArray(target.students) ? target.students : [];
+      if (typeof syncActiveExamConfigToGlobals === 'function') {
+        syncActiveExamConfigToGlobals(target);
+      }
       syncStudentsClassTeachers();
       sortStudentsData();
       saveExamSessionsToStorage();
       updateRecordCountBadge();
       populateClassDropdowns();
+      if (typeof renderSubjectsEditor === 'function') renderSubjectsEditor();
+      if (typeof renderManualSubjectInputs === 'function') renderManualSubjectInputs();
+      if (typeof initBulkRows === 'function') initBulkRows();
       if (typeof renderTeacherDashboard === 'function') renderTeacherDashboard();
       if (typeof renderManageStudentList === 'function') renderManageStudentList();
       if (currentSelectedStudent) {
@@ -10282,18 +10299,25 @@
         students: newStudents
       };
 
-      // Jika memilih Percubaan UPKK, pastikan PCHI & Amali Solat tersedia dan Al-Quran turut sebagai subjek tambahan
+      // Simpan tetapan subjek & pengiraan khusus untuk exam baharu ini sahaja (tidak mengusik exam lain)
       if (/upkk/i.test(examType)) {
-        ensureUpkkExtraSubjects(true);
+        newExam.isYear5Only = true;
+        newExam.subjectsConfig = buildDefaultUpkkYear5Subjects();
+        newExam.calcSettings = { y13Mode: 'standard_100', y45Mode: 'standard_100' };
         newExam.students.forEach(st => {
           if (!Array.isArray(st.marks)) st.marks = [];
-          while (st.marks.length < subjectsConfig.length) st.marks.push('TH');
+          while (st.marks.length < newExam.subjectsConfig.length) st.marks.push('TH');
         });
+      } else {
+        newExam.isYear5Only = false;
+        newExam.subjectsConfig = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS_CONFIG));
+        newExam.calcSettings = { ...DEFAULT_CALC_SETTINGS };
       }
 
       examSessions.push(newExam);
       activeExamId = newExam.id;
       studentsData = newExam.students;
+      syncActiveExamConfigToGlobals(newExam);
       sortStudentsData();
       saveExamSessionsToStorage();
       updateRecordCountBadge();
@@ -10962,12 +10986,104 @@
       showToast('Senarai subjek dipulihkan kepada tetapan asal.', 'info');
     }
 
+    function isExamYear5Only(ex) {
+      if (!ex) return false;
+      return Boolean(ex.isYear5Only || /upkk/i.test(String(ex.examType || '') + ' ' + String(ex.title || '')));
+    }
+
+    function buildDefaultUpkkYear5Subjects() {
+      const base = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS_CONFIG)).map(s => ({
+        ...s,
+        includeInTotal: !/AL-?QURAN/i.test(String(s.name || '')),
+        targetYears: [5]
+      }));
+      base.push({
+        id: 'subj_upkk_pchi',
+        name: 'PCHI',
+        short: 'PCHI',
+        maxStd: 100,
+        maxY45: 100,
+        includeInTotal: false,
+        isCore: false,
+        targetYears: [5]
+      });
+      base.push({
+        id: 'subj_upkk_solat',
+        name: 'Amali Solat',
+        short: 'SOL',
+        maxStd: 100,
+        maxY45: 100,
+        includeInTotal: false,
+        isCore: false,
+        targetYears: [5]
+      });
+      return base;
+    }
+
+    function syncActiveExamConfigToGlobals(examObj) {
+      const active = examObj || getActiveExamSession();
+      if (!active) return;
+      const y5Only = isExamYear5Only(active);
+      if (y5Only) active.isYear5Only = true;
+
+      if (Array.isArray(active.subjectsConfig) && active.subjectsConfig.length > 0) {
+        subjectsConfig = JSON.parse(JSON.stringify(active.subjectsConfig));
+      } else if (y5Only) {
+        subjectsConfig = buildDefaultUpkkYear5Subjects();
+        active.subjectsConfig = JSON.parse(JSON.stringify(subjectsConfig));
+      } else {
+        try {
+          const savedSubj = localStorage.getItem(STORAGE_KEY_SUBJECTS);
+          const parsed = savedSubj ? JSON.parse(savedSubj) : null;
+          subjectsConfig = (Array.isArray(parsed) && parsed.length > 0)
+            ? JSON.parse(JSON.stringify(parsed))
+            : JSON.parse(JSON.stringify(DEFAULT_SUBJECTS_CONFIG));
+        } catch (e) {
+          subjectsConfig = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS_CONFIG));
+        }
+        active.subjectsConfig = JSON.parse(JSON.stringify(subjectsConfig));
+      }
+
+      if (y5Only) {
+        subjectsConfig.forEach(s => { s.targetYears = [5]; });
+        active.subjectsConfig = JSON.parse(JSON.stringify(subjectsConfig));
+      }
+
+      if (active.calcSettings && typeof active.calcSettings === 'object') {
+        calcSettings = { ...DEFAULT_CALC_SETTINGS, ...active.calcSettings };
+      } else {
+        try {
+          const savedCalc = localStorage.getItem(STORAGE_KEY_CALC);
+          calcSettings = savedCalc ? { ...DEFAULT_CALC_SETTINGS, ...JSON.parse(savedCalc) } : { ...DEFAULT_CALC_SETTINGS };
+        } catch (e) {
+          calcSettings = { ...DEFAULT_CALC_SETTINGS };
+        }
+        active.calcSettings = { ...calcSettings };
+      }
+      syncKafaSubjectsList();
+    }
+
     function saveSubjectsAndCalcToStorage() {
+      const active = getActiveExamSession();
+      const y5Only = isExamYear5Only(active);
+      if (y5Only) {
+        subjectsConfig.forEach(s => { s.targetYears = [5]; });
+      }
+      if (active) {
+        active.subjectsConfig = JSON.parse(JSON.stringify(subjectsConfig));
+        active.calcSettings = { ...calcSettings };
+        active.updatedAt = new Date().toISOString();
+      }
       syncKafaSubjectsList();
       try {
-        localStorage.setItem(STORAGE_KEY_SUBJECTS, JSON.stringify(subjectsConfig));
-        localStorage.setItem(STORAGE_KEY_CALC, JSON.stringify(calcSettings));
+        if (!y5Only) {
+          localStorage.setItem(STORAGE_KEY_SUBJECTS, JSON.stringify(subjectsConfig));
+          localStorage.setItem(STORAGE_KEY_CALC, JSON.stringify(calcSettings));
+        }
+        localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(examSessions));
+        if (typeof markLocalStateSaved === 'function') markLocalStateSaved();
       } catch (e) {}
+      if (typeof scheduleCloudAutoSync === 'function') scheduleCloudAutoSync();
       rebuildPerformanceCache();
       renderManualSubjectInputs();
       initBulkRows();
@@ -10986,23 +11102,62 @@
     function renderSubjectsEditor() {
       const container = document.getElementById('subjects-editor-list');
       if (!container) return;
+      const active = getActiveExamSession();
+      const y5Only = isExamYear5Only(active);
+
+      // Kemas kini penanda sesi peperiksaan aktif
+      const lblEl = document.getElementById('calc-active-exam-label');
+      const scopeEl = document.getElementById('calc-active-exam-scope');
+      if (lblEl) lblEl.textContent = `Tetapan Khusus bagi: ${active ? active.title : 'Peperiksaan Aktif'}`;
+      if (scopeEl) {
+        scopeEl.textContent = y5Only ? 'Tahun 5 Sahaja (UPKK)' : 'Semua Tahun (1–5)';
+      }
+
+      // Sesuaikan panel pengiraan mengikut jenis peperiksaan
+      const y13Wrap = document.getElementById('calc-mode-y13-wrap');
+      const y45Label = document.getElementById('calc-mode-y45-label');
+      const modeGrid = document.getElementById('calc-mode-grid');
+      if (y13Wrap) y13Wrap.classList.toggle('hidden', y5Only);
+      if (modeGrid) modeGrid.className = y5Only ? 'grid grid-cols-1 gap-2.5' : 'grid grid-cols-1 sm:grid-cols-2 gap-2.5';
+      if (y45Label) y45Label.textContent = y5Only ? 'Pengiraan Markah Tahun 5 (Percubaan UPKK)' : 'Tahun 4 & 5 (Darjah 4 & 5)';
+
+      // Sesuaikan kotak pilihan tahun pada borang tambah subjek baharu
+      const newYearsWrap = document.getElementById('new-subj-years-wrap');
+      if (newYearsWrap) {
+        newYearsWrap.querySelectorAll('.new-subj-year-cb').forEach(cb => {
+          const isT5 = cb.value === '5';
+          const lbl = cb.closest('label');
+          if (y5Only) {
+            cb.checked = isT5;
+            if (lbl) lbl.classList.toggle('hidden', !isT5);
+          } else {
+            if (lbl) lbl.classList.remove('hidden');
+          }
+        });
+      }
+      const newMaxStdEl = document.getElementById('new-subj-maxstd');
+      if (newMaxStdEl) newMaxStdEl.classList.toggle('hidden', y5Only);
+
       const y13El = document.getElementById('calc-mode-y13');
       const y45El = document.getElementById('calc-mode-y45');
       if (y13El) y13El.value = calcSettings.y13Mode || 'standard_100';
       if (y45El) y45El.value = calcSettings.y45Mode || 'standard_100';
 
       container.innerHTML = subjectsConfig.map((subj, idx) => {
-        const yrs = Array.isArray(subj.targetYears) && subj.targetYears.length > 0 ? subj.targetYears : [1, 2, 3, 4, 5];
-        const yearChecks = [1, 2, 3, 4, 5].map(y => `
+        const yrs = y5Only
+          ? [5]
+          : (Array.isArray(subj.targetYears) && subj.targetYears.length > 0 ? subj.targetYears : [1, 2, 3, 4, 5]);
+        const allowedYears = y5Only ? [5] : [1, 2, 3, 4, 5];
+        const yearChecks = allowedYears.map(y => `
           <label class="inline-flex items-center gap-0.5 text-[10px] font-bold text-slate-700 cursor-pointer">
-            <input type="checkbox" data-subj-field="targetYear" data-year="${y}" data-idx="${idx}" ${yrs.includes(y) ? 'checked' : ''} class="rounded border-slate-300 text-royal-900" />
+            <input type="checkbox" data-subj-field="targetYear" data-year="${y}" data-idx="${idx}" ${yrs.includes(y) ? 'checked' : ''} ${y5Only ? 'disabled' : ''} class="rounded border-slate-300 text-royal-900" />
             <span>T${y}</span>
           </label>
         `).join('');
         return `
         <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center">
-            <div class="sm:col-span-4">
+            <div class="${y5Only ? 'sm:col-span-5' : 'sm:col-span-4'}">
               <label class="block text-[9px] font-bold text-slate-500 uppercase">Subjek #${idx + 1}</label>
               <input type="text" data-subj-field="name" data-idx="${idx}" value="${subj.name.replace(/"/g, '&quot;')}" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg font-bold text-xs bg-white" />
             </div>
@@ -11010,16 +11165,16 @@
               <label class="block text-[9px] font-bold text-slate-500 uppercase">Kod</label>
               <input type="text" data-subj-field="short" data-idx="${idx}" maxlength="6" value="${(subj.short || '').replace(/"/g, '&quot;')}" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg font-bold uppercase text-xs bg-white text-center" />
             </div>
-            <div class="sm:col-span-2">
+            <div class="${y5Only ? 'hidden' : 'sm:col-span-2'}">
               <label class="block text-[9px] font-bold text-slate-500 uppercase">Penuh T1–3</label>
               <input type="number" data-subj-field="maxStd" data-idx="${idx}" min="1" max="200" value="${subj.maxStd || 100}" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg font-bold text-xs bg-white text-center" />
             </div>
-            <div class="sm:col-span-2">
-              <label class="block text-[9px] font-bold text-royal-900 uppercase">Penuh T4–5</label>
+            <div class="${y5Only ? 'sm:col-span-3' : 'sm:col-span-2'}">
+              <label class="block text-[9px] font-bold text-royal-900 uppercase">${y5Only ? 'Markah Penuh T5' : 'Penuh T4–5'}</label>
               <input type="number" data-subj-field="maxY45" data-idx="${idx}" min="1" max="200" value="${subj.maxY45 || 100}" class="w-full px-2 py-1.5 border border-royal-300 rounded-lg font-bold text-xs bg-white text-center text-royal-900" />
             </div>
             <div class="sm:col-span-2 flex items-end justify-between sm:justify-end gap-1 pt-2 sm:pt-3">
-              <label class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-700 cursor-pointer" title="Kira dalam Jumlah & Peratus">
+              <label class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-700 cursor-pointer" title="Kira dalam Jumlah & Peratus serta papar pada slip">
                 <input type="checkbox" data-subj-field="includeInTotal" data-idx="${idx}" ${subj.includeInTotal !== false ? 'checked' : ''} class="rounded border-slate-300 text-royal-900" />
                 <span>Kira</span>
               </label>
@@ -11027,8 +11182,9 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200/70">
-            <span class="text-[9.5px] font-extrabold text-slate-500 uppercase">Tahun:</span>
+            <span class="text-[9.5px] font-extrabold text-slate-500 uppercase">${y5Only ? 'Skop:' : 'Tahun:'}</span>
             ${yearChecks}
+            ${y5Only ? '<span class="text-[9.5px] font-bold text-royal-800">(Khusus Tahun 5 sahaja)</span>' : ''}
           </div>
         </div>
       `;
